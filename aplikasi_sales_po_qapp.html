@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Input PO Sales - QAPP Companion</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen flex flex-col text-slate-800">
+
+    <!-- HEADER / NAVIGATION -->
+    <header class="bg-blue-600 text-white shadow-md sticky top-0 z-40">
+        <div class="max-w-md mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i data-lucide="shopping-bag" class="w-6 h-6"></i>
+                <span class="font-bold text-lg tracking-wide">QAPP Web-PO</span>
+            </div>
+            <div id="userInfo" class="hidden flex items-center space-x-2 text-sm">
+                <span id="activeSalesName" class="font-medium bg-blue-700 px-3 py-1 rounded-full text-xs">Salesman</span>
+                <button onclick="handleLogout()" class="text-blue-200 hover:text-white" title="Keluar">
+                    <i data-lucide="log-out" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTAINER -->
+    <main class="flex-grow max-w-md w-full mx-auto p-4 pb-24">
+
+        <!-- STEP 1: LOGIN & CHECK-IN -->
+        <div id="stepLogin" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 space-y-6 mt-4">
+            <div class="text-center space-y-2">
+                <h2 class="text-2xl font-bold text-slate-850">Masuk & Check-In</h2>
+                <p class="text-slate-500 text-sm">Silakan masukkan nama Anda dan lokasi kunjungan pertama untuk memulai input PO.</p>
+            </div>
+
+            <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Nama Sales</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                            <i data-lucide="user" class="w-5 h-5"></i>
+                        </span>
+                        <input type="text" id="salesName" required 
+                            class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-slate-800"
+                            placeholder="Contoh: Budi Santoso">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Pilih Toko Pertama (Check-In)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                            <i data-lucide="map-pin" class="w-5 h-5"></i>
+                        </span>
+                        <select id="initialStore" required
+                            class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-slate-800 bg-white">
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+                </div>
+
+                <button type="submit" 
+                    class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-lg shadow-blue-200 transition duration-250 flex items-center justify-center space-x-2">
+                    <i data-lucide="log-in" class="w-5 h-5"></i>
+                    <span>Masuk & Check-In</span>
+                </button>
+            </form>
+
+            <div class="border-t border-slate-100 pt-4">
+                <button onclick="showAdminPanel()" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium rounded-lg text-sm transition duration-200">
+                    Akses Menu Admin (Import/Export Data)
+                </button>
+            </div>
+        </div>
+
+        <!-- STEP 2: TRANSAKSI & INPUT PO -->
+        <div id="stepTransaction" class="hidden space-y-4">
+            
+            <!-- Store Selection Card -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Toko Saat Ini</label>
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <i data-lucide="store" class="text-blue-500 w-5 h-5"></i>
+                        <span id="currentStoreName" class="font-bold text-lg text-slate-800">Nama Toko</span>
+                    </div>
+                    <button onclick="changeStoreModal()" class="text-blue-600 hover:text-blue-800 text-sm font-medium flex items-center space-x-1">
+                        <i data-lucide="shuffle" class="w-4 h-4"></i>
+                        <span>Ganti Toko</span>
+                    </button>
+                </div>
+                <div id="currentStoreAddress" class="text-slate-500 text-xs mt-1">Alamat Toko...</div>
+            </div>
+
+            <!-- Search Product -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 space-y-3">
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                        <i data-lucide="search" class="w-5 h-5"></i>
+                    </span>
+                    <input type="text" id="searchProductInput" oninput="filterProducts()"
+                        class="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                        placeholder="Cari nama barang QAPP...">
+                    <button onclick="clearSearchProduct()" class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Product List container -->
+                <div id="productList" class="max-h-60 overflow-y-auto space-y-2 divide-y divide-slate-100">
+                    <!-- Loaded via JS -->
+                </div>
+            </div>
+
+            <!-- Shopping Cart / Temporary PO List -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 space-y-3">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                    <h3 class="font-bold text-slate-800 flex items-center space-x-2">
+                        <i data-lucide="shopping-cart" class="text-green-600 w-5 h-5"></i>
+                        <span>Daftar Pesanan (PO)</span>
+                    </h3>
+                    <span id="cartCount" class="bg-green-100 text-green-800 text-xs font-bold px-2.5 py-0.5 rounded-full">0 Item</span>
+                </div>
+
+                <div id="cartList" class="space-y-3 max-h-48 overflow-y-auto">
+                    <p class="text-slate-400 text-sm text-center py-4">Belum ada barang yang diinput.</p>
+                </div>
+
+                <!-- Notes for PO -->
+                <div class="pt-2">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Catatan Tambahan (Opsional)</label>
+                    <textarea id="poNotes" rows="2" class="w-full p-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Tulis catatan di sini..."></textarea>
+                </div>
+
+                <button onclick="submitPO()" 
+                    class="w-full py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-lg shadow-green-200 transition duration-200 flex items-center justify-center space-x-2">
+                    <i data-lucide="check-circle" class="w-5 h-5"></i>
+                    <span>Kirim PO Toko Ini</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ADMIN PANEL SCREEN -->
+        <div id="adminPanel" class="hidden bg-white rounded-2xl shadow-sm border border-slate-100 p-6 space-y-6 mt-4">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-4">
+                <h2 class="text-xl font-bold text-slate-800 flex items-center space-x-2">
+                    <i data-lucide="settings" class="text-slate-600 w-6 h-6"></i>
+                    <span>Menu Administrator</span>
+                </h2>
+                <button onclick="closeAdminPanel()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+
+            <!-- Import Data QAPP -->
+            <div class="space-y-4">
+                <h3 class="font-semibold text-slate-700 flex items-center space-x-2">
+                    <i data-lucide="database" class="w-5 h-5 text-indigo-500"></i>
+                    <span>Import Master Data QAPP</span>
+                </h3>
+                <p class="text-xs text-slate-500">Tempelkan teks hasil ekspor dari QAPP atau format CSV toko dan barang.</p>
+                
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="openImportModal('store')" class="p-3 border border-slate-200 hover:border-blue-500 rounded-xl text-left hover:bg-blue-50 transition">
+                        <span class="block font-bold text-xs text-slate-400">MASTER</span>
+                        <span class="block font-semibold text-sm text-slate-700">Data Toko</span>
+                        <span id="storeCountText" class="text-xs text-blue-600 mt-1 block">0 Toko Terbaca</span>
+                    </button>
+                    <button onclick="openImportModal('product')" class="p-3 border border-slate-200 hover:border-blue-500 rounded-xl text-left hover:bg-blue-50 transition">
+                        <span class="block font-bold text-xs text-slate-400">MASTER</span>
+                        <span class="block font-semibold text-sm text-slate-700">Data Barang</span>
+                        <span id="productCountText" class="text-xs text-blue-600 mt-1 block">0 Barang Terbaca</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Export Data Transaksi PO -->
+            <div class="space-y-4 border-t border-slate-100 pt-6">
+                <h3 class="font-semibold text-slate-700 flex items-center space-x-2">
+                    <i data-lucide="download-cloud" class="w-5 h-5 text-green-500"></i>
+                    <span>Unduh Hasil PO Sales</span>
+                </h3>
+                <div id="adminPOListCount" class="text-sm text-slate-600">Terbaca <strong class="text-green-600" id="totalSavedPOCount">0</strong> Baris Transaksi PO.</div>
+                
+                <div class="flex flex-col space-y-2">
+                    <button onclick="exportToCSV()" class="w-full py-3 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl flex items-center justify-center space-x-2 shadow-md shadow-green-100">
+                        <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                        <span>Download Excel / CSV</span>
+                    </button>
+                    <button onclick="clearAllPOData()" class="w-full py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold rounded-xl text-xs border border-rose-200 transition">
+                        Reset / Hapus Semua PO Terinput
+                    </button>
+                </div>
+            </div>
+
+            <!-- Google Sheets Integration (Optional Cloud Save) -->
+            <div class="space-y-4 border-t border-slate-100 pt-6">
+                <h3 class="font-semibold text-slate-700 flex items-center space-x-2">
+                    <i data-lucide="cloud" class="w-5 h-5 text-blue-500"></i>
+                    <span>Opsi: Google Sheets Sync</span>
+                </h3>
+                <p class="text-xs text-slate-500">Isi Webhook URL jika ingin data PO otomatis terkirim langsung ke Google Sheet setiap kali Sales menekan tombol Kirim.</p>
+                
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Google App Script Webhook URL</label>
+                    <input type="text" id="gSheetUrlInput" onchange="saveGSheetUrl()"
+                        class="w-full p-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500" 
+                        placeholder="https://script.google.com/macros/s/.../exec">
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- CUSTOM TOAST NOTIFICATION -->
+    <div id="toast" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-xl flex items-center space-x-2 transition-all duration-300 translate-y-20 opacity-0 z-50">
+        <span id="toastMessage">Pesan Notifikasi</span>
+    </div>
+
+    <!-- MODAL IMPORT DATA MASTER -->
+    <div id="importModal" class="fixed inset-0 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl">
+            <h3 class="text-lg font-bold text-slate-800" id="importModalTitle">Import Data</h3>
+            <p class="text-xs text-slate-500">Paste teks dipisahkan koma/titik koma (CSV) atau tab dari Excel.</p>
+            
+            <div id="pasteGuide" class="bg-slate-50 p-3 rounded-lg text-[10px] text-slate-600 font-mono space-y-1">
+                <!-- Dynamic text guidelines -->
+            </div>
+
+            <textarea id="importTextArea" rows="6" class="w-full p-3 border border-slate-200 rounded-xl text-xs font-mono focus:ring-2 focus:ring-blue-500" placeholder="Kode;Nama;Alamat ..."></textarea>
+            
+            <div class="flex space-x-2">
+                <button onclick="closeImportModal()" class="w-1/2 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold rounded-xl text-sm">Batal</button>
+                <button onclick="processImport()" class="w-1/2 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-sm shadow-md shadow-blue-200">Simpan Data</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL GANTI TOKO -->
+    <div id="storeModal" class="fixed inset-0 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl">
+            <h3 class="text-lg font-bold text-slate-800">Check-in di Toko Lain</h3>
+            <p class="text-xs text-slate-500">Pilih toko yang Anda datangi sekarang.</p>
+            
+            <div class="relative">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                    <i data-lucide="search" class="w-5 h-5"></i>
+                </span>
+                <input type="text" id="searchStoreModalInput" oninput="filterStoresInModal()"
+                    class="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm" placeholder="Cari Toko...">
+            </div>
+
+            <div id="storeModalList" class="max-h-60 overflow-y-auto space-y-1 divide-y divide-slate-100">
+                <!-- Dynamic Stores list -->
+            </div>
+
+            <button onclick="closeStoreModal()" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold rounded-xl text-sm">
+                Tutup
+            </button>
+        </div>
+    </div>
+
+    <!-- CONTEXT SCRIPT FOR ENGINE -->
+    <script>
+        // MASTER DATA IN-MEMORY / LOCAL STORAGE
+        let stores = [
+            { id: "T001", name: "Toko Sinar Rejeki", address: "Jl. Raya Utama No. 45" },
+            { id: "T002", name: "Warung Berkah Abadi", address: "Kampung Damai RT 03" },
+            { id: "T003", name: "Minimarket Kita-Kita", address: "Ruko Sentosa Kav 12" },
+            { id: "T004", name: "Toko Kelontong Subur", address: "Pasar Baru Blok A/9" }
+        ];
+
+        let products = [
+            { id: "B001", name: "Minyak Goreng Sawit 1L", price: 18000, unit: "Pcs" },
+            { id: "B002", name: "Gula Pasir Putih 1Kg", price: 16500, unit: "Pcs" },
+            { id: "B003", name: "Kopi Instant Sachet Pack", price: 12000, unit: "Pack" },
+            { id: "B004", name: "Susu Kental Manis Kaleng", price: 14000, unit: "Kaleng" },
+            { id: "B005", name: "Teh Celup Kotak (isi 25)", price: 6000, unit: "Box" }
+        ];
+
+        // SESSION STATE
+        let activeSales = "";
+        let currentStore = null;
+        let cart = []; // Array of { product: {id, name, unit...}, qty: X }
+        let transactions = []; // Global transactions stored locally
+        let currentImportType = ""; // 'store' or 'product'
+
+        // INITIALIZATION
+        window.addEventListener('DOMContentLoaded', () => {
+            loadSavedData();
+            initAppUI();
+            lucide.createIcons();
+        });
+
+        function loadSavedData() {
+            // Load custom stores if exists
+            const savedStores = localStorage.getItem('qapp_stores');
+            if (savedStores) {
+                stores = JSON.parse(savedStores);
+            }
+            // Load custom products if exists
+            const savedProducts = localStorage.getItem('qapp_products');
+            if (savedProducts) {
+                products = JSON.parse(savedProducts);
+            }
+            // Load saved transactions if exists
+            const savedTransactions = localStorage.getItem('qapp_transactions');
+            if (savedTransactions) {
+                transactions = JSON.parse(savedTransactions);
+            }
+            // Load Sheet Integration Link
+            const savedGSheet = localStorage.getItem('qapp_gsheet_url');
+            if (savedGSheet) {
+                document.getElementById('gSheetUrlInput').value = savedGSheet;
+            }
+
+            updateCountsUI();
+        }
+
+        function updateCountsUI() {
+            document.getElementById('storeCountText').innerText = `${stores.length} Toko Terbaca`;
+            document.getElementById('productCountText').innerText = `${products.length} Barang Terbaca`;
+            document.getElementById('totalSavedPOCount').innerText = transactions.length;
+        }
+
+        function initAppUI() {
+            populateStoreSelect();
+        }
+
+        function populateStoreSelect() {
+            const select = document.getElementById('initialStore');
+            select.innerHTML = '<option value="" disabled selected>-- Pilih Toko Anda --</option>';
+            stores.forEach(store => {
+                const opt = document.createElement('option');
+                opt.value = store.id;
+                opt.innerText = `${store.name} (${store.address})`;
+                select.appendChild(opt);
+            });
+        }
+
+        // LOGIN AND CHECK-IN
+        function handleLogin(e) {
+            e.preventDefault();
+            const salesInput = document.getElementById('salesName').value.trim();
+            const storeId = document.getElementById('initialStore').value;
+
+            if (!salesInput || !storeId) {
+                showToast("Mohon lengkapi Nama dan Pilih Toko.");
+                return;
+            }
+
+            activeSales = salesInput;
+            currentStore = stores.find(s => s.id === storeId);
+
+            // Display Session Web UI
+            document.getElementById('stepLogin').classList.add('hidden');
+            document.getElementById('stepTransaction').classList.remove('hidden');
+            document.getElementById('userInfo').classList.remove('hidden');
+
+            document.getElementById('activeSalesName').innerText = activeSales;
+            document.getElementById('currentStoreName').innerText = currentStore.name;
+            document.getElementById('currentStoreAddress').innerText = currentStore.address;
+
+            showToast(`Halo ${activeSales}, Check-in di ${currentStore.name} Berhasil!`);
+            
+            // Build Product List for transaction
+            renderProductsList();
+            renderCart();
+            lucide.createIcons();
+        }
+
+        function handleLogout() {
+            if (confirm("Apakah Anda yakin ingin keluar? Pastikan PO yang Anda input sudah terkirim.")) {
+                activeSales = "";
+                currentStore = null;
+                cart = [];
+                
+                document.getElementById('stepLogin').classList.remove('hidden');
+                document.getElementById('stepTransaction').classList.add('hidden');
+                document.getElementById('userInfo').classList.add('hidden');
+                document.getElementById('salesName').value = "";
+                populateStoreSelect();
+                showToast("Logout Berhasil.");
+            }
+        }
+
+        // STORE SWITCHING
+        function changeStoreModal() {
+            document.getElementById('storeModal').classList.remove('hidden');
+            filterStoresInModal();
+        }
+
+        function closeStoreModal() {
+            document.getElementById('storeModal').classList.add('hidden');
+        }
+
+        function filterStoresInModal() {
+            const term = document.getElementById('searchStoreModalInput').value.toLowerCase();
+            const container = document.getElementById('storeModalList');
+            container.innerHTML = "";
+
+            const filtered = stores.filter(s => s.name.toLowerCase().includes(term) || s.address.toLowerCase().includes(term));
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="p-3 text-center text-slate-400 text-sm">Toko tidak ditemukan</div>`;
+                return;
+            }
+
+            filtered.forEach(store => {
+                const div = document.createElement('div');
+                div.className = "p-3 hover:bg-slate-50 cursor-pointer flex justify-between items-center transition";
+                div.innerHTML = `
+                    <div>
+                        <div class="font-semibold text-slate-800 text-sm">${store.name}</div>
+                        <div class="text-xs text-slate-500">${store.address}</div>
+                    </div>
+                    <button class="bg-blue-50 text-blue-600 hover:bg-blue-100 text-xs font-bold px-3 py-1.5 rounded-lg">Check-In</button>
+                `;
+                div.onclick = () => {
+                    selectStore(store.id);
+                };
+                container.appendChild(div);
+            });
+        }
+
+        function selectStore(storeId) {
+            currentStore = stores.find(s => s.id === storeId);
+            document.getElementById('currentStoreName').innerText = currentStore.name;
+            document.getElementById('currentStoreAddress').innerText = currentStore.address;
+            
+            // Clear cart upon switching store to avoid cross-PO contamination
+            cart = [];
+            document.getElementById('poNotes').value = "";
+            renderCart();
+            
+            closeStoreModal();
+            showToast(`Check-In berhasil ke: ${currentStore.name}`);
+        }
+
+        // PRODUCT MANAGEMENT & TRANSACTION INPUT
+        function renderProductsList(filteredProds = products) {
+            const list = document.getElementById('productList');
+            list.innerHTML = "";
+
+            if (filteredProds.length === 0) {
+                list.innerHTML = `<p class="text-slate-400 text-sm text-center py-6">Barang tidak ditemukan. Coba ketik kata kunci lain.</p>`;
+                return;
+            }
+
+            filteredProds.forEach(prod => {
+                // Find if item already in cart
+                const cartItem = cart.find(c => c.product.id === prod.id);
+                const currentQty = cartItem ? cartItem.qty : 0;
+
+                const row = document.createElement('div');
+                row.className = "py-3 flex items-center justify-between";
+                row.innerHTML = `
+                    <div class="flex-grow pr-2">
+                        <div class="font-semibold text-slate-800 text-sm leading-snug">${prod.name}</div>
+                        <div class="text-xs text-slate-400 flex items-center space-x-1 mt-0.5">
+                            <span>Kode: ${prod.id}</span>
+                            <span>•</span>
+                            <span>Rp ${prod.price.toLocaleString('id-ID')} / ${prod.unit}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button onclick="changeQty('${prod.id}', -1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center transition focus:outline-none">-</button>
+                        <span id="qty-disp-${prod.id}" class="w-10 text-center font-bold text-slate-800 text-sm">${currentQty}</span>
+                        <button onclick="changeQty('${prod.id}', 1)" class="w-8 h-8 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold flex items-center justify-center transition focus:outline-none">+</button>
+                    </div>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        function filterProducts() {
+            const term = document.getElementById('searchProductInput').value.toLowerCase();
+            const filtered = products.filter(p => p.name.toLowerCase().includes(term) || p.id.toLowerCase().includes(term));
+            renderProductsList(filtered);
+        }
+
+        function clearSearchProduct() {
+            document.getElementById('searchProductInput').value = "";
+            renderProductsList(products);
+        }
+
+        function changeQty(prodId, diff) {
+            const prod = products.find(p => p.id === prodId);
+            if (!prod) return;
+
+            let cartIndex = cart.findIndex(c => c.product.id === prodId);
+
+            if (cartIndex > -1) {
+                cart[cartIndex].qty += diff;
+                if (cart[cartIndex].qty <= 0) {
+                    cart.splice(cartIndex, 1);
+                }
+            } else if (diff > 0) {
+                cart.push({ product: prod, qty: diff });
+            }
+
+            // Update UI Qty indicator
+            const disp = document.getElementById(`qty-disp-${prodId}`);
+            const updatedItem = cart.find(c => c.product.id === prodId);
+            if (disp) {
+                disp.innerText = updatedItem ? updatedItem.qty : 0;
+            }
+
+            renderCart();
+        }
+
+        function renderCart() {
+            const cartContainer = document.getElementById('cartList');
+            const cartCountDisp = document.getElementById('cartCount');
+            cartContainer.innerHTML = "";
+
+            cartCountDisp.innerText = `${cart.length} Item`;
+
+            if (cart.length === 0) {
+                cartContainer.innerHTML = `<p class="text-slate-400 text-sm text-center py-4">Belum ada barang yang diinput.</p>`;
+                return;
+            }
+
+            let totalBelanja = 0;
+
+            cart.forEach(item => {
+                const subtotal = item.product.price * item.qty;
+                totalBelanja += subtotal;
+
+                const div = document.createElement('div');
+                div.className = "flex justify-between items-center text-sm border-b border-slate-50 pb-2";
+                div.innerHTML = `
+                    <div class="flex-grow">
+                        <div class="font-medium text-slate-800">${item.product.name}</div>
+                        <div class="text-xs text-slate-400">
+                            ${item.qty} ${item.product.unit} × Rp ${item.product.price.toLocaleString('id-ID')}
+                        </div>
+                    </div>
+                    <div class="text-right flex items-center space-x-3">
+                        <span class="font-bold text-slate-800">Rp ${subtotal.toLocaleString('id-ID')}</span>
+                        <button onclick="removeItemFromCart('${item.product.id}')" class="text-rose-500 hover:text-rose-700">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+                cartContainer.appendChild(div);
+            });
+
+            // Summary row
+            const totalDiv = document.createElement('div');
+            totalDiv.className = "flex justify-between items-center font-bold text-slate-800 text-base pt-2 bg-slate-50 p-2 rounded-lg";
+            totalDiv.innerHTML = `
+                <span>Estimasi Total:</span>
+                <span class="text-blue-600">Rp ${totalBelanja.toLocaleString('id-ID')}</span>
+            `;
+            cartContainer.appendChild(totalDiv);
+            lucide.createIcons();
+        }
+
+        function removeItemFromCart(prodId) {
+            cart = cart.filter(c => c.product.id !== prodId);
+            
+            // Sync current list display
+            const disp = document.getElementById(`qty-disp-${prodId}`);
+            if (disp) disp.innerText = "0";
+
+            renderCart();
+            showToast("Item dihapus dari pesanan.");
+        }
+
+        // PO SUBMISSION
+        async function submitPO() {
+            if (cart.length === 0) {
+                showToast("Daftar pesanan kosong! Tidak bisa kirim PO.");
+                return;
+            }
+
+            const timestamp = new Date().toLocaleString('id-ID');
+            const orderId = `PO-${Date.now().toString().slice(-6)}`;
+            const notes = document.getElementById('poNotes').value.trim();
+
+            // Prepare transaction record to save
+            const newRecords = cart.map(item => ({
+                id_order: orderId,
+                tanggal: timestamp,
+                salesman: activeSales,
+                kode_toko: currentStore.id,
+                nama_toko: currentStore.name,
+                alamat_toko: currentStore.address,
+                kode_barang: item.product.id,
+                nama_barang: item.product.name,
+                qty: item.qty,
+                satuan: item.product.unit,
+                harga: item.product.price,
+                subtotal: item.product.price * item.qty,
+                catatan: notes
+            }));
+
+            // Save locally for admin export
+            transactions.push(...newRecords);
+            localStorage.setItem('qapp_transactions', JSON.stringify(transactions));
+            updateCountsUI();
+
+            // Optional: Webhook to Google Sheets
+            const webhookUrl = localStorage.getItem('qapp_gsheet_url');
+            let cloudSynced = false;
+
+            if (webhookUrl) {
+                showToast("Mengirim ke Google Sheets...");
+                cloudSynced = await sendToGoogleSheet(webhookUrl, newRecords);
+            }
+
+            // Success feedback
+            showSuccessModal(orderId, cloudSynced);
+
+            // Reset state
+            cart = [];
+            document.getElementById('poNotes').value = "";
+            clearSearchProduct();
+            renderCart();
+        }
+
+        async function sendToGoogleSheet(url, records) {
+            try {
+                // Post payload
+                const response = await fetch(url, {
+                    method: 'POST',
+                    mode: 'no-cors', // standard workaround for App Script CORS issues
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ data: records })
+                });
+                return true; 
+            } catch (err) {
+                console.error("Gagal mengirim ke Google Sheets:", err);
+                return false;
+            }
+        }
+
+        function showSuccessModal(orderId, isCloud) {
+            const syncStatusText = isCloud ? "Tersimpan di Cloud Google Sheets & Local" : "Tersimpan di Penyimpanan Aplikasi Lokal";
+            alert(`✅ PO BERHASIL DIKIRIM!\nNo. PO: ${orderId}\n\nStatus: ${syncStatusText}\n\nSales dapat melanjutkan kunjungan ke toko berikutnya.`);
+        }
+
+        // ADMIN FUNCTIONS
+        function showAdminPanel() {
+            document.getElementById('adminPanel').classList.remove('hidden');
+            document.getElementById('stepLogin').classList.add('hidden');
+        }
+
+        function closeAdminPanel() {
+            document.getElementById('adminPanel').classList.add('hidden');
+            document.getElementById('stepLogin').classList.remove('hidden');
+        }
+
+        // IMPORT MASTER DATA MODAL ENGINE
+        function openImportModal(type) {
+            currentImportType = type;
+            const modal = document.getElementById('importModal');
+            const title = document.getElementById('importModalTitle');
+            const guide = document.getElementById('pasteGuide');
+            const area = document.getElementById('importTextArea');
+
+            modal.classList.remove('hidden');
+            area.value = "";
+
+            if (type === 'store') {
+                title.innerText = "Import Data Toko (QAPP)";
+                guide.innerHTML = `
+                    <div><strong>Contoh format (gunakan pemisah titik koma ; atau tab):</strong></div>
+                    <div>KodeToko;NamaToko;Alamat</div>
+                    <div>T001;Toko Jaya Raya;Jl. Melati No.1</div>
+                `;
+                area.placeholder = "T001;Toko Berkah;Jl. Merdeka No. 10\nT002;Warung Sejahtera;Pasar Induk";
+            } else {
+                title.innerText = "Import Data Barang (QAPP)";
+                guide.innerHTML = `
+                    <div><strong>Contoh format (gunakan pemisah titik koma ; atau tab):</strong></div>
+                    <div>KodeBarang;NamaBarang;Harga;Satuan</div>
+                    <div>B001;Minyak Goreng Bimoli;19500;Pcs</div>
+                `;
+                area.placeholder = "B001;Kopi ABC 20g;1500;Pcs\nB002;Garam Dapur Cap Ibu;3500;Bks";
+            }
+        }
+
+        function closeImportModal() {
+            document.getElementById('importModal').classList.add('hidden');
+        }
+
+        function processImport() {
+            const rawText = document.getElementById('importTextArea').value.trim();
+            if (!rawText) {
+                showToast("Teks kosong, tidak ada data yang diproses.");
+                return;
+            }
+
+            const lines = rawText.split('\n');
+            const parsedData = [];
+
+            lines.forEach((line) => {
+                if (!line.trim()) return;
+
+                // Split by semicolon, comma, or Tab (from excel paste)
+                let delimiter = ';';
+                if (line.includes('\t')) delimiter = '\t';
+                else if (!line.includes(';') && line.includes(',')) delimiter = ',';
+
+                const cols = line.split(delimiter).map(c => c.trim());
+
+                if (currentImportType === 'store') {
+                    if (cols.length >= 2) {
+                        parsedData.push({
+                            id: cols[0],
+                            name: cols[1],
+                            address: cols[2] || 'Tidak Ada Alamat'
+                        });
+                    }
+                } else if (currentImportType === 'product') {
+                    if (cols.length >= 3) {
+                        parsedData.push({
+                            id: cols[0],
+                            name: cols[1],
+                            price: parseInt(cols[2].replace(/[^\d]/g, '')) || 0,
+                            unit: cols[3] || 'Pcs'
+                        });
+                    }
+                }
+            });
+
+            if (parsedData.length === 0) {
+                showToast("Format teks salah. Tidak dapat mengurai data.");
+                return;
+            }
+
+            if (currentImportType === 'store') {
+                stores = parsedData;
+                localStorage.setItem('qapp_stores', JSON.stringify(stores));
+                showToast(`Berhasil menyimpan ${stores.length} data Toko baru!`);
+            } else {
+                products = parsedData;
+                localStorage.setItem('qapp_products', JSON.stringify(products));
+                showToast(`Berhasil menyimpan ${products.length} data Barang baru!`);
+            }
+
+            updateCountsUI();
+            closeImportModal();
+        }
+
+        // EXPORT PO TRANSACTIONS TO EXCEL / CSV
+        function exportToCSV() {
+            if (transactions.length === 0) {
+                showToast("Tidak ada data PO untuk diunduh.");
+                return;
+            }
+
+            // Headers for QAPP Import or Admin Review
+            const headers = [
+                "ID Order", "Tanggal", "Salesman", "Kode Toko", "Nama Toko", 
+                "Alamat Toko", "Kode Barang", "Nama Barang", "Qty", "Satuan", "Harga", "Subtotal", "Catatan"
+            ];
+
+            const csvRows = [headers.join(',')];
+
+            transactions.forEach(row => {
+                const values = [
+                    `"${row.id_order}"`,
+                    `"${row.tanggal}"`,
+                    `"${row.salesman.replace(/"/g, '""')}"`,
+                    `"${row.kode_toko}"`,
+                    `"${row.nama_toko.replace(/"/g, '""')}"`,
+                    `"${row.alamat_toko.replace(/"/g, '""')}"`,
+                    `"${row.kode_barang}"`,
+                    `"${row.nama_barang.replace(/"/g, '""')}"`,
+                    row.qty,
+                    `"${row.satuan}"`,
+                    row.harga,
+                    row.subtotal,
+                    `"${(row.catatan || '').replace(/"/g, '""')}"`
+                ];
+                csvRows.push(values.join(','));
+            });
+
+            const csvString = "\uFEFF" + csvRows.join('\n'); // Add BOM for Excel UTF-8 display compatibility
+            const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+            
+            // Generate Filename
+            const dateStr = new Date().toISOString().slice(0, 10);
+            const filename = `PO_SALES_QAPP_${dateStr}.csv`;
+
+            // Download Trigger
+            const link = document.createElement("a");
+            if (link.download !== undefined) {
+                const url = URL.createObjectURL(blob);
+                link.setAttribute("href", url);
+                link.setAttribute("download", filename);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToast("File PO berhasil diunduh.");
+            }
+        }
+
+        function clearAllPOData() {
+            if (confirm("🚨 PERINGATAN!\n\nApakah Anda yakin ingin menghapus seluruh riwayat inputan PO Sales di aplikasi ini? Pastikan Anda sudah mengunduhnya terlebih dahulu.")) {
+                transactions = [];
+                localStorage.removeItem('qapp_transactions');
+                updateCountsUI();
+                showToast("Semua database PO dibersihkan.");
+            }
+        }
+
+        function saveGSheetUrl() {
+            const url = document.getElementById('gSheetUrlInput').value.trim();
+            localStorage.setItem('qapp_gsheet_url', url);
+            showToast("Webhook Google Sheets disimpan.");
+        }
+
+        // TOAST ENGINE
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').innerText = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
