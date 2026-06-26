@@ -9,9 +9,20 @@
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght=300;400;500;600;700&display=swap');
         body {
             font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar style for list containers */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
         }
     </style>
 </head>
@@ -26,75 +37,154 @@
             </div>
             <div id="userInfo" class="hidden flex items-center space-x-2 text-sm">
                 <span id="activeSalesName" class="font-medium bg-blue-700 px-3 py-1 rounded-full text-xs">Salesman</span>
-                <button onclick="handleLogout()" class="text-blue-200 hover:text-white" title="Keluar">
+                <button onclick="confirmLogout()" class="text-blue-200 hover:text-white" title="Keluar">
                     <i data-lucide="log-out" class="w-5 h-5"></i>
                 </button>
             </div>
         </div>
     </header>
 
+    <!-- TAB NAVIGATION FOR ACTIVE SESSION -->
+    <div id="sessionTabs" class="hidden bg-white border-b border-slate-200 sticky top-[52px] z-30">
+        <div class="max-w-md mx-auto grid grid-cols-2 text-center text-sm font-medium">
+            <button id="tabKunjungan" onclick="switchTab('kunjungan')" class="py-3 border-b-2 border-blue-600 text-blue-600 flex items-center justify-center space-x-2">
+                <i data-lucide="map-pin" class="w-4 h-4"></i>
+                <span>Kunjungan Toko</span>
+            </button>
+            <button id="tabDaftarDraft" onclick="switchTab('draft')" class="py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center space-x-2">
+                <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+                <span>Daftar PO</span>
+                <span id="draftCountBadge" class="bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full hidden">0</span>
+            </button>
+        </div>
+    </div>
+
     <!-- MAIN CONTAINER -->
     <main class="flex-grow max-w-md w-full mx-auto p-4 pb-24">
 
-        <!-- STEP 1: LOGIN & CHECK-IN -->
+        <!-- STEP 1: LOGIN SALES (Berdasarkan Data QAPP) -->
         <div id="stepLogin" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 space-y-6 mt-4">
             <div class="text-center space-y-2">
-                <h2 class="text-2xl font-bold text-slate-850">Masuk & Check-In</h2>
-                <p class="text-slate-500 text-sm">Silakan masukkan nama Anda dan lokasi kunjungan pertama untuk memulai input PO.</p>
+                <div class="mx-auto w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 mb-2">
+                    <i data-lucide="user-check" class="w-6 h-6"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-slate-800">Login Salesman</h2>
+                <p class="text-slate-500 text-sm">Cari dan pilih nama Anda sesuai database QAPP untuk memulai.</p>
             </div>
 
-            <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+            <div class="space-y-4">
                 <div>
-                    <label class="block text-sm font-semibold text-slate-700 mb-1">Nama Sales</label>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Cari Nama / ID Sales</label>
                     <div class="relative">
                         <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                            <i data-lucide="user" class="w-5 h-5"></i>
+                            <i data-lucide="search" class="w-5 h-5"></i>
                         </span>
-                        <input type="text" id="salesName" required 
-                            class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-slate-800"
-                            placeholder="Contoh: Budi Santoso">
+                        <input type="text" id="searchSalesInput" oninput="filterSalesmen()"
+                            class="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800 text-sm"
+                            placeholder="Ketik nama Anda...">
+                        <button onclick="clearSearchSales()" class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
                     </div>
                 </div>
 
-                <div>
-                    <label class="block text-sm font-semibold text-slate-700 mb-1">Pilih Toko Pertama (Check-In)</label>
-                    <div class="relative">
-                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                            <i data-lucide="map-pin" class="w-5 h-5"></i>
-                        </span>
-                        <select id="initialStore" required
-                            class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-slate-800 bg-white">
-                            <!-- Populated dynamically -->
-                        </select>
+                <!-- Salesmen List container -->
+                <div class="border border-slate-100 rounded-xl overflow-hidden">
+                    <div id="salesList" class="max-h-48 overflow-y-auto divide-y divide-slate-100 custom-scroll">
+                        <!-- Loaded via JS -->
                     </div>
                 </div>
 
-                <button type="submit" 
-                    class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-lg shadow-blue-200 transition duration-250 flex items-center justify-center space-x-2">
+                <!-- Selected Sales Indicator -->
+                <div id="selectedSalesCard" class="hidden p-3 bg-blue-50 rounded-xl border border-blue-100 flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <i data-lucide="check-circle" class="text-blue-600 w-5 h-5"></i>
+                        <div>
+                            <div class="text-xs text-slate-400 font-medium">Sales Terpilih:</div>
+                            <div id="selectedSalesNameDisplay" class="font-bold text-slate-800 text-sm">Nama</div>
+                        </div>
+                    </div>
+                    <span id="selectedSalesIdDisplay" class="text-xs bg-blue-200 text-blue-800 px-2 py-0.5 rounded-md font-mono">CODE</span>
+                </div>
+
+                <button id="btnLoginSubmit" onclick="submitLogin()" disabled
+                    class="w-full py-3 bg-slate-300 text-slate-500 font-semibold rounded-xl transition duration-200 flex items-center justify-center space-x-2 cursor-not-allowed">
                     <i data-lucide="log-in" class="w-5 h-5"></i>
-                    <span>Masuk & Check-In</span>
+                    <span>Masuk Aplikasi</span>
                 </button>
-            </form>
+            </div>
 
             <div class="border-t border-slate-100 pt-4">
-                <button onclick="showAdminPanel()" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium rounded-lg text-sm transition duration-200">
-                    Akses Menu Admin (Import/Export Data)
+                <button onclick="requestAdminAccess()" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium rounded-lg text-sm transition duration-200 flex items-center justify-center space-x-1">
+                    <i data-lucide="lock" class="w-4 h-4"></i>
+                    <span>Akses Menu Admin (Import/Export Data)</span>
                 </button>
             </div>
         </div>
 
-        <!-- STEP 2: TRANSAKSI & INPUT PO -->
+        <!-- STEP 2: CHECK-IN TOKO -->
+        <div id="stepCheckIn" class="hidden bg-white rounded-2xl shadow-sm border border-slate-100 p-6 space-y-6 mt-4">
+            <div class="text-center space-y-2">
+                <div class="mx-auto w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center text-amber-600 mb-2">
+                    <i data-lucide="map-pin" class="w-6 h-6"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-slate-800">Check-In Toko</h2>
+                <p class="text-slate-500 text-sm">Halo <span id="welcomeSalesName" class="font-bold text-blue-600">Sales</span>, cari nama toko yang Anda kunjungi sekarang untuk check-in.</p>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Cari Nama / Alamat Toko</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                            <i data-lucide="search" class="w-5 h-5"></i>
+                        </span>
+                        <input type="text" id="searchStoreCheckIn" oninput="filterStoresCheckIn()"
+                            class="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-800 text-sm"
+                            placeholder="Ketik nama atau alamat toko...">
+                        <button onclick="clearSearchStoreCheckIn()" class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Stores List Container -->
+                <div class="border border-slate-100 rounded-xl overflow-hidden">
+                    <div id="storeCheckInList" class="max-h-56 overflow-y-auto divide-y divide-slate-100 custom-scroll">
+                        <!-- Loaded via JS -->
+                    </div>
+                </div>
+
+                <!-- Selected Store Indicator -->
+                <div id="selectedStoreCard" class="hidden p-3 bg-amber-50 rounded-xl border border-amber-100 space-y-1">
+                    <div class="flex items-center space-x-2 text-amber-800">
+                        <i data-lucide="map-pin" class="w-4 h-4"></i>
+                        <span class="text-xs font-bold uppercase tracking-wider">Toko Terpilih</span>
+                    </div>
+                    <div id="selectedStoreNameDisplay" class="font-bold text-slate-800 text-base">Nama Toko</div>
+                    <div id="selectedStoreAddressDisplay" class="text-xs text-slate-500">Alamat Toko...</div>
+                </div>
+
+                <button id="btnCheckInSubmit" onclick="submitCheckIn()" disabled
+                    class="w-full py-3 bg-slate-300 text-slate-500 font-semibold rounded-xl transition duration-200 flex items-center justify-center space-x-2 cursor-not-allowed">
+                    <i data-lucide="check-circle" class="w-5 h-5"></i>
+                    <span>Check-In & Mulai PO</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- STEP 3: TRANSAKSI & INPUT PO -->
         <div id="stepTransaction" class="hidden space-y-4">
             
-            <!-- Store Selection Card -->
+            <!-- Store Active Card -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4">
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Toko Saat Ini</label>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Kunjungan Aktif</label>
                 <div class="flex items-center justify-between">
                     <div class="flex items-center space-x-2">
                         <i data-lucide="store" class="text-blue-500 w-5 h-5"></i>
                         <span id="currentStoreName" class="font-bold text-lg text-slate-800">Nama Toko</span>
                     </div>
-                    <button onclick="changeStoreModal()" class="text-blue-600 hover:text-blue-800 text-sm font-medium flex items-center space-x-1">
+                    <button onclick="backToCheckIn()" class="text-blue-600 hover:text-blue-800 text-sm font-medium flex items-center space-x-1">
                         <i data-lucide="shuffle" class="w-4 h-4"></i>
                         <span>Ganti Toko</span>
                     </button>
@@ -117,7 +207,7 @@
                 </div>
 
                 <!-- Product List container -->
-                <div id="productList" class="max-h-60 overflow-y-auto space-y-2 divide-y divide-slate-100">
+                <div id="productList" class="max-h-60 overflow-y-auto space-y-2 divide-y divide-slate-100 custom-scroll">
                     <!-- Loaded via JS -->
                 </div>
             </div>
@@ -132,7 +222,7 @@
                     <span id="cartCount" class="bg-green-100 text-green-800 text-xs font-bold px-2.5 py-0.5 rounded-full">0 Item</span>
                 </div>
 
-                <div id="cartList" class="space-y-3 max-h-48 overflow-y-auto">
+                <div id="cartList" class="space-y-3 max-h-48 overflow-y-auto custom-scroll">
                     <p class="text-slate-400 text-sm text-center py-4">Belum ada barang yang diinput.</p>
                 </div>
 
@@ -142,11 +232,50 @@
                     <textarea id="poNotes" rows="2" class="w-full p-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Tulis catatan di sini..."></textarea>
                 </div>
 
-                <button onclick="submitPO()" 
-                    class="w-full py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-lg shadow-green-200 transition duration-200 flex items-center justify-center space-x-2">
-                    <i data-lucide="check-circle" class="w-5 h-5"></i>
-                    <span>Kirim PO Toko Ini</span>
+                <button onclick="saveToDraftList()" 
+                    class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-lg shadow-amber-100 transition duration-200 flex items-center justify-center space-x-2">
+                    <i data-lucide="file-plus" class="w-5 h-5"></i>
+                    <span>Simpan ke Daftar PO</span>
                 </button>
+            </div>
+        </div>
+
+        <!-- STEP 4: LIHAT & KELOLA PO SALES (DRAFT LIST) -->
+        <div id="stepDraftList" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 space-y-3">
+                <div class="text-center py-2">
+                    <h3 class="font-bold text-xl text-slate-800 flex items-center justify-center space-x-2">
+                        <i data-lucide="clipboard-list" class="text-amber-500 w-6 h-6"></i>
+                        <span>Daftar Draft PO Anda</span>
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-1">Kelola dan periksa semua PO sebelum dikirim secara kolektif.</p>
+                </div>
+
+                <!-- Draft Container List -->
+                <div id="draftPOContainer" class="space-y-3 max-h-96 overflow-y-auto custom-scroll pr-1">
+                    <!-- Loaded via JS -->
+                </div>
+
+                <!-- Accumulated total section with salesman + draft count info -->
+                <div class="border-t border-slate-100 pt-4 space-y-3">
+                    <div class="bg-slate-50 p-4 rounded-xl space-y-2 border border-slate-100">
+                        <div class="flex justify-between items-center text-xs text-slate-500 border-b border-slate-200/60 pb-2">
+                            <div>Input Oleh: <strong id="summarySalesName" class="text-slate-800">-</strong></div>
+                            <div>Total Toko: <strong id="summaryTotalPOs" class="text-slate-800">0 Toko</strong></div>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm font-semibold text-slate-600">Total Akumulasi PO:</span>
+                            <span id="grandTotalDrafts" class="text-lg font-bold text-blue-600">Rp 0</span>
+                        </div>
+                    </div>
+
+                    <button id="btnSubmitAllDrafts" onclick="confirmSubmitAllDrafts()" 
+                        class="w-full py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-lg shadow-green-100 transition duration-200 flex items-center justify-center space-x-2">
+                        <i data-lucide="send" class="w-5 h-5"></i>
+                        <span>Kirim Semua PO Sekarang</span>
+                    </button>
+                    <p class="text-[10px] text-center text-slate-400">Setelah dikirim, data otomatis siap diunduh oleh admin.</p>
+                </div>
             </div>
         </div>
 
@@ -168,18 +297,23 @@
                     <i data-lucide="database" class="w-5 h-5 text-indigo-500"></i>
                     <span>Import Master Data QAPP</span>
                 </h3>
-                <p class="text-xs text-slate-500">Tempelkan teks hasil ekspor dari QAPP atau format CSV toko dan barang.</p>
+                <p class="text-xs text-slate-500">Tempelkan data ekspor dari QAPP atau format CSV Salesman, Toko, dan Barang.</p>
                 
-                <div class="grid grid-cols-2 gap-2">
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="openImportModal('salesman')" class="p-3 border border-slate-200 hover:border-blue-500 rounded-xl text-left hover:bg-blue-50 transition">
+                        <span class="block font-bold text-[9px] text-slate-400">MASTER</span>
+                        <span class="block font-semibold text-xs text-slate-750">Salesman</span>
+                        <span id="salesmanCountText" class="text-[10px] text-blue-600 mt-1 block font-medium">0 Terdaftar</span>
+                    </button>
                     <button onclick="openImportModal('store')" class="p-3 border border-slate-200 hover:border-blue-500 rounded-xl text-left hover:bg-blue-50 transition">
-                        <span class="block font-bold text-xs text-slate-400">MASTER</span>
-                        <span class="block font-semibold text-sm text-slate-700">Data Toko</span>
-                        <span id="storeCountText" class="text-xs text-blue-600 mt-1 block">0 Toko Terbaca</span>
+                        <span class="block font-bold text-[9px] text-slate-400">MASTER</span>
+                        <span class="block font-semibold text-xs text-slate-755">Toko</span>
+                        <span id="storeCountText" class="text-[10px] text-blue-600 mt-1 block font-medium">0 Terdaftar</span>
                     </button>
                     <button onclick="openImportModal('product')" class="p-3 border border-slate-200 hover:border-blue-500 rounded-xl text-left hover:bg-blue-50 transition">
-                        <span class="block font-bold text-xs text-slate-400">MASTER</span>
-                        <span class="block font-semibold text-sm text-slate-700">Data Barang</span>
-                        <span id="productCountText" class="text-xs text-blue-600 mt-1 block">0 Barang Terbaca</span>
+                        <span class="block font-bold text-[9px] text-slate-400">MASTER</span>
+                        <span class="block font-semibold text-xs text-slate-755">Barang</span>
+                        <span id="productCountText" class="text-[10px] text-blue-600 mt-1 block font-medium">0 Terdaftar</span>
                     </button>
                 </div>
             </div>
@@ -188,16 +322,16 @@
             <div class="space-y-4 border-t border-slate-100 pt-6">
                 <h3 class="font-semibold text-slate-700 flex items-center space-x-2">
                     <i data-lucide="download-cloud" class="w-5 h-5 text-green-500"></i>
-                    <span>Unduh Hasil PO Sales</span>
+                    <span>Unduh Hasil PO Sales (Final)</span>
                 </h3>
-                <div id="adminPOListCount" class="text-sm text-slate-600">Terbaca <strong class="text-green-600" id="totalSavedPOCount">0</strong> Baris Transaksi PO.</div>
+                <div id="adminPOListCount" class="text-sm text-slate-600">Terbaca <strong class="text-green-600" id="totalSavedPOCount">0</strong> Baris Transaksi PO yang sudah Terkirim.</div>
                 
                 <div class="flex flex-col space-y-2">
                     <button onclick="exportToCSV()" class="w-full py-3 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl flex items-center justify-center space-x-2 shadow-md shadow-green-100">
                         <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
                         <span>Download Excel / CSV</span>
                     </button>
-                    <button onclick="clearAllPOData()" class="w-full py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold rounded-xl text-xs border border-rose-200 transition">
+                    <button onclick="confirmClearAllPOData()" class="w-full py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold rounded-xl text-xs border border-rose-200 transition">
                         Reset / Hapus Semua PO Terinput
                     </button>
                 </div>
@@ -237,7 +371,7 @@
                 <!-- Dynamic text guidelines -->
             </div>
 
-            <textarea id="importTextArea" rows="6" class="w-full p-3 border border-slate-200 rounded-xl text-xs font-mono focus:ring-2 focus:ring-blue-500" placeholder="Kode;Nama;Alamat ..."></textarea>
+            <textarea id="importTextArea" rows="6" class="w-full p-3 border border-slate-200 rounded-xl text-xs font-mono focus:ring-2 focus:ring-blue-500" placeholder="Kode;Nama;..."></textarea>
             
             <div class="flex space-x-2">
                 <button onclick="closeImportModal()" class="w-1/2 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold rounded-xl text-sm">Batal</button>
@@ -246,33 +380,110 @@
         </div>
     </div>
 
-    <!-- MODAL GANTI TOKO -->
-    <div id="storeModal" class="fixed inset-0 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+    <!-- MODERN CUSTOM CONFIRM & ALERT MODAL -->
+    <div id="customModal" class="fixed inset-0 bg-slate-950/45 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl transform scale-95 transition-all duration-200">
+            <div class="flex items-center space-x-3 text-slate-800">
+                <div id="customModalIcon" class="w-10 h-10 rounded-full flex items-center justify-center">
+                    <i data-lucide="alert-circle" class="w-6 h-6"></i>
+                </div>
+                <h3 id="customModalTitle" class="text-lg font-bold">Judul Konfirmasi</h3>
+            </div>
+            <p id="customModalMessage" class="text-sm text-slate-500 leading-relaxed">Isi pesan peringatan atau konfirmasi detail di sini.</p>
+            <div id="customModalButtons" class="flex space-x-2 pt-2">
+                <!-- Buttons will be rendered dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ADMIN PASSWORD GATE MODAL -->
+    <div id="adminPasswordModal" class="fixed inset-0 bg-slate-950/45 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
         <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl">
-            <h3 class="text-lg font-bold text-slate-800">Check-in di Toko Lain</h3>
-            <p class="text-xs text-slate-500">Pilih toko yang Anda datangi sekarang.</p>
-            
-            <div class="relative">
-                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                    <i data-lucide="search" class="w-5 h-5"></i>
-                </span>
-                <input type="text" id="searchStoreModalInput" oninput="filterStoresInModal()"
-                    class="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm" placeholder="Cari Toko...">
+            <div class="text-center space-y-2">
+                <div class="mx-auto w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center text-slate-600 mb-1">
+                    <i data-lucide="lock" class="w-5 h-5"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-800">Akses Terbatas Admin</h3>
+                <p class="text-xs text-slate-500">Masukkan password administrator untuk mengelola master data.</p>
+            </div>
+            <div>
+                <input type="password" id="adminPasswordInput" class="w-full p-3 border border-slate-200 rounded-xl text-center focus:ring-2 focus:ring-blue-500 tracking-widest text-sm" placeholder="••••••••">
+                <div class="text-[10px] text-center text-slate-400 mt-1.5">(Password default: <span class="font-mono bg-slate-100 px-1 py-0.5 rounded">admin123</span>)</div>
+            </div>
+            <div class="flex space-x-2">
+                <button onclick="closeAdminPasswordModal()" class="w-1/2 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold rounded-xl text-sm">Batal</button>
+                <button onclick="submitAdminPassword()" class="w-1/2 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-sm shadow-md">Verifikasi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- DETAIL DRAFT PO MODAL (WITH ADD PRODUCT INNER PANEL) -->
+    <div id="draftDetailModal" class="fixed inset-0 bg-slate-950/45 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl max-h-[90vh] flex flex-col">
+            <div class="flex justify-between items-start border-b border-slate-100 pb-3">
+                <div>
+                    <h3 id="detailStoreName" class="font-bold text-lg text-slate-800">Nama Toko</h3>
+                    <p id="detailStoreId" class="text-[10px] text-slate-400 font-mono">Kode: TOKO</p>
+                </div>
+                <button onclick="closeDraftDetail()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
             </div>
 
-            <div id="storeModalList" class="max-h-60 overflow-y-auto space-y-1 divide-y divide-slate-100">
-                <!-- Dynamic Stores list -->
+            <!-- Dynamic scrollable items list -->
+            <div id="detailItemsContainer" class="overflow-y-auto divide-y divide-slate-100 custom-scroll space-y-3 pr-1 max-h-48">
+                <!-- Dynamically populated draft items -->
             </div>
 
-            <button onclick="closeStoreModal()" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold rounded-xl text-sm">
-                Tutup
-            </button>
+            <!-- INNER ADD PRODUCT FORM (Toko minta tambah barang baru) -->
+            <div class="border-t border-slate-100 pt-3 space-y-2">
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">➕ Tambah Barang ke PO Toko Ini</label>
+                <div class="relative">
+                    <input type="text" id="modalAddProductSearch" oninput="filterModalAddProducts()"
+                        class="w-full pl-3 pr-8 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        placeholder="Ketik nama / kode barang QAPP...">
+                    <button onclick="clearModalAddProductSearch()" class="absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-400 hover:text-slate-600">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+                <!-- Interactive suggestion dropdown within modal -->
+                <div id="modalAddProductList" class="max-h-28 overflow-y-auto divide-y divide-slate-100 border border-slate-150 rounded-xl bg-slate-50 hidden custom-scroll">
+                    <!-- Dynamically populated searchable items -->
+                </div>
+            </div>
+
+            <!-- Total, notes and operations -->
+            <div class="border-t border-slate-100 pt-3 space-y-3">
+                <div class="flex justify-between items-center text-sm">
+                    <span class="font-semibold text-slate-500">Total PO Toko Ini:</span>
+                    <span id="detailStoreTotal" class="font-bold text-base text-blue-600">Rp 0</span>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Catatan</label>
+                    <textarea id="detailStoreNotes" onchange="saveDetailStoreNotes()" rows="2" class="w-full p-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ketik catatan di sini..."></textarea>
+                </div>
+                <div class="flex space-x-2">
+                    <button id="btnDeleteEntireDraft" class="w-1/2 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold rounded-xl border border-rose-100">
+                        Hapus PO Ini
+                    </button>
+                    <button onclick="closeDraftDetail()" class="w-1/2 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-md">
+                        Selesai Edit
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 
     <!-- CONTEXT SCRIPT FOR ENGINE -->
     <script>
         // MASTER DATA IN-MEMORY / LOCAL STORAGE
+        let salesmen = [
+            { id: "S001", name: "Budi Santoso" },
+            { id: "S002", name: "Andi Wijaya" },
+            { id: "S003", name: "Heri Setiawan" },
+            { id: "S004", name: "Dewi Lestari" }
+        ];
+
         let stores = [
             { id: "T001", name: "Toko Sinar Rejeki", address: "Jl. Raya Utama No. 45" },
             { id: "T002", name: "Warung Berkah Abadi", address: "Kampung Damai RT 03" },
@@ -289,11 +500,17 @@
         ];
 
         // SESSION STATE
-        let activeSales = "";
-        let currentStore = null;
-        let cart = []; // Array of { product: {id, name, unit...}, qty: X }
-        let transactions = []; // Global transactions stored locally
-        let currentImportType = ""; // 'store' or 'product'
+        let activeSales = null;     // Object: { id, name }
+        let currentStore = null;    // Object: { id, name, address }
+        let selectedSalesTemp = null; // Temporary selection before login
+        let selectedStoreTemp = null; // Temporary selection before checkin
+        let cart = []; // Current shopping cart items: { product: {}, qty: X }
+        
+        let draft_pos = []; // List of Draft POs (stores level drafts) in-progress
+        let transactions = []; // Finalized/submitted transactions ready for admin
+
+        let currentImportType = ""; // 'salesman' | 'store' | 'product'
+        let selectedDetailDraftId = null; // ID order of current draft detail view
 
         // INITIALIZATION
         window.addEventListener('DOMContentLoaded', () => {
@@ -303,151 +520,428 @@
         });
 
         function loadSavedData() {
-            // Load custom stores if exists
+            // Load custom master data
+            const savedSalesmen = localStorage.getItem('qapp_salesmen');
+            if (savedSalesmen) salesmen = JSON.parse(savedSalesmen);
+            
             const savedStores = localStorage.getItem('qapp_stores');
-            if (savedStores) {
-                stores = JSON.parse(savedStores);
-            }
-            // Load custom products if exists
+            if (savedStores) stores = JSON.parse(savedStores);
+            
             const savedProducts = localStorage.getItem('qapp_products');
-            if (savedProducts) {
-                products = JSON.parse(savedProducts);
-            }
-            // Load saved transactions if exists
+            if (savedProducts) products = JSON.parse(savedProducts);
+
+            // Load saved finalized transactions
             const savedTransactions = localStorage.getItem('qapp_transactions');
-            if (savedTransactions) {
-                transactions = JSON.parse(savedTransactions);
-            }
-            // Load Sheet Integration Link
+            if (savedTransactions) transactions = JSON.parse(savedTransactions);
+
+            // Load saved active session draft POs
+            const savedDrafts = localStorage.getItem('qapp_draft_pos');
+            if (savedDrafts) draft_pos = JSON.parse(savedDrafts);
+
+            // Load Sheet URL integration
             const savedGSheet = localStorage.getItem('qapp_gsheet_url');
             if (savedGSheet) {
                 document.getElementById('gSheetUrlInput').value = savedGSheet;
             }
 
             updateCountsUI();
+            updateDraftBadge();
         }
 
         function updateCountsUI() {
-            document.getElementById('storeCountText').innerText = `${stores.length} Toko Terbaca`;
-            document.getElementById('productCountText').innerText = `${products.length} Barang Terbaca`;
+            document.getElementById('salesmanCountText').innerText = `${salesmen.length} Terdaftar`;
+            document.getElementById('storeCountText').innerText = `${stores.length} Terdaftar`;
+            document.getElementById('productCountText').innerText = `${products.length} Terdaftar`;
             document.getElementById('totalSavedPOCount').innerText = transactions.length;
         }
 
+        function updateDraftBadge() {
+            const badge = document.getElementById('draftCountBadge');
+            if (draft_pos.length > 0) {
+                badge.innerText = draft_pos.length;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
         function initAppUI() {
-            populateStoreSelect();
+            filterSalesmen();
+            filterStoresCheckIn();
         }
 
-        function populateStoreSelect() {
-            const select = document.getElementById('initialStore');
-            select.innerHTML = '<option value="" disabled selected>-- Pilih Toko Anda --</option>';
-            stores.forEach(store => {
-                const opt = document.createElement('option');
-                opt.value = store.id;
-                opt.innerText = `${store.name} (${store.address})`;
-                select.appendChild(opt);
-            });
-        }
+        // CUSTOM MODAL HELPER SYSTEM
+        function openCustomModal(title, message, buttons, isDanger = false) {
+            const modal = document.getElementById('customModal');
+            const iconContainer = document.getElementById('customModalIcon');
+            const titleEl = document.getElementById('customModalTitle');
+            const msgEl = document.getElementById('customModalMessage');
+            const btnEl = document.getElementById('customModalButtons');
 
-        // LOGIN AND CHECK-IN
-        function handleLogin(e) {
-            e.preventDefault();
-            const salesInput = document.getElementById('salesName').value.trim();
-            const storeId = document.getElementById('initialStore').value;
+            titleEl.innerText = title;
+            msgEl.innerText = message;
 
-            if (!salesInput || !storeId) {
-                showToast("Mohon lengkapi Nama dan Pilih Toko.");
-                return;
+            // Theme adjusting
+            if (isDanger) {
+                iconContainer.className = "w-10 h-10 rounded-full flex items-center justify-center bg-rose-100 text-rose-600";
+                iconContainer.innerHTML = '<i data-lucide="alert-triangle" class="w-6 h-6"></i>';
+            } else {
+                iconContainer.className = "w-10 h-10 rounded-full flex items-center justify-center bg-blue-100 text-blue-600";
+                iconContainer.innerHTML = '<i data-lucide="help-circle" class="w-6 h-6"></i>';
             }
 
-            activeSales = salesInput;
-            currentStore = stores.find(s => s.id === storeId);
+            btnEl.innerHTML = "";
+            buttons.forEach(btn => {
+                const button = document.createElement('button');
+                button.className = `flex-1 py-2 px-3 text-sm font-semibold rounded-xl transition ${btn.class}`;
+                button.innerText = btn.text;
+                button.onclick = () => {
+                    modal.classList.add('hidden');
+                    if (btn.callback) btn.callback();
+                };
+                btnEl.appendChild(button);
+            });
 
-            // Display Session Web UI
-            document.getElementById('stepLogin').classList.add('hidden');
-            document.getElementById('stepTransaction').classList.remove('hidden');
-            document.getElementById('userInfo').classList.remove('hidden');
-
-            document.getElementById('activeSalesName').innerText = activeSales;
-            document.getElementById('currentStoreName').innerText = currentStore.name;
-            document.getElementById('currentStoreAddress').innerText = currentStore.address;
-
-            showToast(`Halo ${activeSales}, Check-in di ${currentStore.name} Berhasil!`);
-            
-            // Build Product List for transaction
-            renderProductsList();
-            renderCart();
+            modal.classList.remove('hidden');
             lucide.createIcons();
         }
 
-        function handleLogout() {
-            if (confirm("Apakah Anda yakin ingin keluar? Pastikan PO yang Anda input sudah terkirim.")) {
-                activeSales = "";
-                currentStore = null;
-                cart = [];
-                
-                document.getElementById('stepLogin').classList.remove('hidden');
-                document.getElementById('stepTransaction').classList.add('hidden');
-                document.getElementById('userInfo').classList.add('hidden');
-                document.getElementById('salesName').value = "";
-                populateStoreSelect();
-                showToast("Logout Berhasil.");
+        function closeCustomModal() {
+            document.getElementById('customModal').classList.add('hidden');
+        }
+
+        function showCustomAlert(title, message, onOk) {
+            openCustomModal(title, message, [
+                {
+                    text: 'OK',
+                    class: 'bg-blue-600 hover:bg-blue-700 text-white',
+                    callback: onOk
+                }
+            ], false);
+        }
+
+        // ADMIN ACCESS PASSWORD ENGINE
+        function requestAdminAccess() {
+            document.getElementById('adminPasswordInput').value = "";
+            document.getElementById('adminPasswordModal').classList.remove('hidden');
+        }
+
+        function closeAdminPasswordModal() {
+            document.getElementById('adminPasswordModal').classList.add('hidden');
+        }
+
+        function submitAdminPassword() {
+            const inputVal = document.getElementById('adminPasswordInput').value;
+            if (inputVal === "admin123") {
+                closeAdminPasswordModal();
+                showAdminPanel();
+                showToast("Akses panel admin diijinkan.");
+            } else {
+                showCustomAlert("Akses Ditolak", "Password administrator salah! Silakan coba lagi.");
             }
         }
 
-        // STORE SWITCHING
-        function changeStoreModal() {
-            document.getElementById('storeModal').classList.remove('hidden');
-            filterStoresInModal();
-        }
+        // ==========================================
+        // STEP 1: LOGIN SALESMAN (REAL-TIME FILTER)
+        // ==========================================
+        function filterSalesmen() {
+            const term = document.getElementById('searchSalesInput').value.toLowerCase();
+            const listContainer = document.getElementById('salesList');
+            listContainer.innerHTML = "";
 
-        function closeStoreModal() {
-            document.getElementById('storeModal').classList.add('hidden');
-        }
-
-        function filterStoresInModal() {
-            const term = document.getElementById('searchStoreModalInput').value.toLowerCase();
-            const container = document.getElementById('storeModalList');
-            container.innerHTML = "";
-
-            const filtered = stores.filter(s => s.name.toLowerCase().includes(term) || s.address.toLowerCase().includes(term));
+            const filtered = salesmen.filter(s => s.name.toLowerCase().includes(term) || s.id.toLowerCase().includes(term));
 
             if (filtered.length === 0) {
-                container.innerHTML = `<div class="p-3 text-center text-slate-400 text-sm">Toko tidak ditemukan</div>`;
+                listContainer.innerHTML = `<div class="p-4 text-center text-slate-400 text-sm">Salesman tidak terdaftar</div>`;
+                return;
+            }
+
+            filtered.forEach(sales => {
+                const isSelected = selectedSalesTemp && selectedSalesTemp.id === sales.id;
+                const div = document.createElement('div');
+                div.className = `p-3 flex justify-between items-center cursor-pointer transition ${isSelected ? 'bg-blue-50 border-l-4 border-blue-600' : 'hover:bg-slate-50'}`;
+                div.innerHTML = `
+                    <div class="flex flex-col">
+                        <span class="font-semibold text-sm ${isSelected ? 'text-blue-700' : 'text-slate-800'}">${sales.name}</span>
+                        <span class="text-xs text-slate-450 font-mono">${sales.id}</span>
+                    </div>
+                    ${isSelected ? '<i data-lucide="check" class="text-blue-600 w-5 h-5"></i>' : '<i data-lucide="chevron-right" class="text-slate-300 w-4 h-4"></i>'}
+                `;
+                div.onclick = () => selectSalesmanTemp(sales);
+                listContainer.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        function clearSearchSales() {
+            document.getElementById('searchSalesInput').value = "";
+            filterSalesmen();
+        }
+
+        function selectSalesmanTemp(sales) {
+            selectedSalesTemp = sales;
+            
+            const card = document.getElementById('selectedSalesCard');
+            card.classList.remove('hidden');
+            document.getElementById('selectedSalesNameDisplay').innerText = sales.name;
+            document.getElementById('selectedSalesIdDisplay').innerText = sales.id;
+
+            const btn = document.getElementById('btnLoginSubmit');
+            btn.disabled = false;
+            btn.className = "w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-lg shadow-blue-200 transition duration-250 flex items-center justify-center space-x-2";
+
+            filterSalesmen();
+        }
+
+        function submitLogin() {
+            if (!selectedSalesTemp) return;
+
+            activeSales = selectedSalesTemp;
+
+            // Show Session UI
+            document.getElementById('userInfo').classList.remove('hidden');
+            document.getElementById('sessionTabs').classList.remove('hidden');
+            document.getElementById('activeSalesName').innerText = activeSales.name;
+            document.getElementById('welcomeSalesName').innerText = activeSales.name;
+
+            // Route screens
+            document.getElementById('stepLogin').classList.add('hidden');
+            document.getElementById('stepCheckIn').classList.remove('hidden');
+
+            showToast(`Selamat bekerja, ${activeSales.name}!`);
+            updateDraftBadge();
+            renderDraftPOs();
+        }
+
+        function confirmLogout() {
+            openCustomModal(
+                "Yakin ingin Keluar?",
+                "Keluar dari sistem akan menghapus sisa draft PO di aplikasi HP ini jika belum dikirim.",
+                [
+                    {
+                        text: 'Batal',
+                        class: 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                    },
+                    {
+                        text: 'Keluar & Bersihkan',
+                        class: 'bg-rose-600 hover:bg-rose-700 text-white',
+                        callback: handleLogout
+                    }
+                ],
+                true
+            );
+        }
+
+        function handleLogout() {
+            activeSales = null;
+            currentStore = null;
+            selectedSalesTemp = null;
+            selectedStoreTemp = null;
+            cart = [];
+            draft_pos = [];
+            localStorage.removeItem('qapp_draft_pos');
+            
+            // UI Resets
+            document.getElementById('searchSalesInput').value = "";
+            document.getElementById('searchStoreCheckIn').value = "";
+            document.getElementById('selectedSalesCard').classList.add('hidden');
+            document.getElementById('selectedStoreCard').classList.add('hidden');
+
+            document.getElementById('btnLoginSubmit').disabled = true;
+            document.getElementById('btnLoginSubmit').className = "w-full py-3 bg-slate-300 text-slate-500 font-semibold rounded-xl cursor-not-allowed";
+            document.getElementById('btnCheckInSubmit').disabled = true;
+            document.getElementById('btnCheckInSubmit').className = "w-full py-3 bg-slate-300 text-slate-500 font-semibold rounded-xl cursor-not-allowed";
+
+            // Screens routing
+            document.getElementById('stepLogin').classList.remove('hidden');
+            document.getElementById('stepCheckIn').classList.add('hidden');
+            document.getElementById('stepTransaction').classList.add('hidden');
+            document.getElementById('stepDraftList').classList.add('hidden');
+            document.getElementById('userInfo').classList.add('hidden');
+            document.getElementById('sessionTabs').classList.add('hidden');
+
+            switchTab('kunjungan');
+            filterSalesmen();
+            filterStoresCheckIn();
+            showToast("Berhasil logout.");
+        }
+
+        // ==========================================
+        // STEP 2: CHECK-IN TOKO
+        // ==========================================
+        function filterStoresCheckIn() {
+            if (!activeSales) return;
+            const term = document.getElementById('searchStoreCheckIn').value.toLowerCase();
+            const listContainer = document.getElementById('storeCheckInList');
+            listContainer.innerHTML = "";
+
+            const filtered = stores.filter(s => s.name.toLowerCase().includes(term) || s.address.toLowerCase().includes(term) || s.id.toLowerCase().includes(term));
+
+            if (filtered.length === 0) {
+                listContainer.innerHTML = `<div class="p-4 text-center text-slate-400 text-sm">Toko tidak ditemukan</div>`;
                 return;
             }
 
             filtered.forEach(store => {
+                // SATU SALES TIDAK BISA INPUT TOKO YANG SAMA
+                // Check if store already exists in current active drafts
+                const isAlreadyInDraft = draft_pos.some(d => d.toko.id === store.id);
+                // Check if store already exists in finalized transactions today by this sales
+                const isAlreadySubmitted = transactions.some(t => t.kode_toko === store.id && t.kode_sales === activeSales.id);
+
+                const isBlocked = isAlreadyInDraft || isAlreadySubmitted;
+                const isSelected = selectedStoreTemp && selectedStoreTemp.id === store.id;
+                
                 const div = document.createElement('div');
-                div.className = "p-3 hover:bg-slate-50 cursor-pointer flex justify-between items-center transition";
+                div.className = `p-3 flex justify-between items-center transition ${
+                    isBlocked ? 'bg-slate-100 opacity-60 cursor-not-allowed' : (isSelected ? 'bg-amber-50 border-l-4 border-amber-500 cursor-pointer' : 'hover:bg-slate-50 cursor-pointer')
+                }`;
+                
+                let badgeText = "";
+                if (isAlreadyInDraft) {
+                    badgeText = `<span class="bg-amber-100 text-amber-800 text-[9px] font-bold px-1.5 py-0.5 rounded-md">DI DRAFT PO</span>`;
+                } else if (isAlreadySubmitted) {
+                    badgeText = `<span class="bg-emerald-100 text-emerald-800 text-[9px] font-bold px-1.5 py-0.5 rounded-md">PO DIKIRIM</span>`;
+                }
+
                 div.innerHTML = `
-                    <div>
-                        <div class="font-semibold text-slate-800 text-sm">${store.name}</div>
-                        <div class="text-xs text-slate-500">${store.address}</div>
+                    <div class="flex flex-col pr-2">
+                        <div class="flex items-center space-x-2">
+                            <span class="font-bold text-sm ${isSelected ? 'text-amber-800' : 'text-slate-800'}">${store.name}</span>
+                            ${badgeText}
+                        </div>
+                        <span class="text-xs text-slate-500">${store.address}</span>
                     </div>
-                    <button class="bg-blue-50 text-blue-600 hover:bg-blue-100 text-xs font-bold px-3 py-1.5 rounded-lg">Check-In</button>
+                    ${isSelected ? '<i data-lucide="check" class="text-amber-500 w-5 h-5"></i>' : '<i data-lucide="map-pin" class="text-slate-300 w-4 h-4"></i>'}
                 `;
+                
                 div.onclick = () => {
-                    selectStore(store.id);
+                    if (isBlocked) {
+                        showCustomAlert("Akses Toko Ditutup", `Toko "${store.name}" sudah pernah Anda input hari ini. Salesman tidak diperkenankan memasukkan PO ganda ke toko yang sama.`);
+                    } else {
+                        selectStoreTemp(store);
+                    }
                 };
-                container.appendChild(div);
+                listContainer.appendChild(div);
             });
+            lucide.createIcons();
         }
 
-        function selectStore(storeId) {
-            currentStore = stores.find(s => s.id === storeId);
+        function clearSearchStoreCheckIn() {
+            document.getElementById('searchStoreCheckIn').value = "";
+            filterStoresCheckIn();
+        }
+
+        function selectStoreTemp(store) {
+            selectedStoreTemp = store;
+
+            const card = document.getElementById('selectedStoreCard');
+            card.classList.remove('hidden');
+            document.getElementById('selectedStoreNameDisplay').innerText = store.name;
+            document.getElementById('selectedStoreAddressDisplay').innerText = store.address;
+
+            const btn = document.getElementById('btnCheckInSubmit');
+            btn.disabled = false;
+            btn.className = "w-full py-3 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl shadow-lg shadow-amber-100 transition duration-250 flex items-center justify-center space-x-2";
+
+            filterStoresCheckIn();
+        }
+
+        function submitCheckIn() {
+            if (!selectedStoreTemp) return;
+
+            currentStore = selectedStoreTemp;
+
+            // Setup transaction screen
             document.getElementById('currentStoreName').innerText = currentStore.name;
             document.getElementById('currentStoreAddress').innerText = currentStore.address;
-            
-            // Clear cart upon switching store to avoid cross-PO contamination
+
+            document.getElementById('stepCheckIn').classList.add('hidden');
+            document.getElementById('stepTransaction').classList.remove('hidden');
+
+            // Reset current cart
             cart = [];
             document.getElementById('poNotes').value = "";
+            renderProductsList();
             renderCart();
-            
-            closeStoreModal();
-            showToast(`Check-In berhasil ke: ${currentStore.name}`);
+
+            showToast(`Check-In sukses di ${currentStore.name}`);
         }
 
-        // PRODUCT MANAGEMENT & TRANSACTION INPUT
+        function backToCheckIn() {
+            if (cart.length > 0) {
+                openCustomModal(
+                    "Batal Input PO?",
+                    "Ada item yang terisi di keranjang. Jika Anda kembali, keranjang PO di toko ini akan dikosongkan.",
+                    [
+                        {
+                            text: 'Lanjutkan PO',
+                            class: 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                        },
+                        {
+                            text: 'Batalkan & Ganti Toko',
+                            class: 'bg-rose-600 hover:bg-rose-700 text-white',
+                            callback: routeBackToCheckIn
+                        }
+                    ],
+                    true
+                );
+            } else {
+                routeBackToCheckIn();
+            }
+        }
+
+        function routeBackToCheckIn() {
+            selectedStoreTemp = null;
+            document.getElementById('selectedStoreCard').classList.add('hidden');
+            document.getElementById('searchStoreCheckIn').value = "";
+            
+            const btn = document.getElementById('btnCheckInSubmit');
+            btn.disabled = true;
+            btn.className = "w-full py-3 bg-slate-300 text-slate-500 font-semibold rounded-xl cursor-not-allowed";
+
+            filterStoresCheckIn();
+
+            document.getElementById('stepTransaction').classList.add('hidden');
+            document.getElementById('stepCheckIn').classList.remove('hidden');
+        }
+
+        // ==========================================
+        // TAB SWITCHING MANAGEMENT
+        // ==========================================
+        function switchTab(target) {
+            const tabKunjungan = document.getElementById('tabKunjungan');
+            const tabDaftarDraft = document.getElementById('tabDaftarDraft');
+
+            if (target === 'kunjungan') {
+                tabKunjungan.className = "py-3 border-b-2 border-blue-600 text-blue-600 flex items-center justify-center space-x-2";
+                tabDaftarDraft.className = "py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center space-x-2";
+                
+                // Show visitation step screen
+                if (currentStore) {
+                    document.getElementById('stepTransaction').classList.remove('hidden');
+                    document.getElementById('stepCheckIn').classList.add('hidden');
+                } else {
+                    document.getElementById('stepCheckIn').classList.remove('hidden');
+                    document.getElementById('stepTransaction').classList.add('hidden');
+                }
+                document.getElementById('stepDraftList').classList.add('hidden');
+                filterStoresCheckIn();
+            } else {
+                tabDaftarDraft.className = "py-3 border-b-2 border-blue-600 text-blue-600 flex items-center justify-center space-x-2";
+                tabKunjungan.className = "py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center space-x-2";
+
+                document.getElementById('stepCheckIn').classList.add('hidden');
+                document.getElementById('stepTransaction').classList.add('hidden');
+                document.getElementById('stepDraftList').classList.remove('hidden');
+                
+                renderDraftPOs();
+            }
+        }
+
+        // ==========================================
+        // STEP 3: TRANSACTION & PRODUCT MANAGEMENT
+        // ==========================================
         function renderProductsList(filteredProds = products) {
             const list = document.getElementById('productList');
             list.innerHTML = "";
@@ -458,7 +952,6 @@
             }
 
             filteredProds.forEach(prod => {
-                // Find if item already in cart
                 const cartItem = cart.find(c => c.product.id === prod.id);
                 const currentQty = cartItem ? cartItem.qty : 0;
 
@@ -509,7 +1002,6 @@
                 cart.push({ product: prod, qty: diff });
             }
 
-            // Update UI Qty indicator
             const disp = document.getElementById(`qty-disp-${prodId}`);
             const updatedItem = cart.find(c => c.product.id === prodId);
             if (disp) {
@@ -556,7 +1048,7 @@
                 cartContainer.appendChild(div);
             });
 
-            // Summary row
+            // Summary Total
             const totalDiv = document.createElement('div');
             totalDiv.className = "flex justify-between items-center font-bold text-slate-800 text-base pt-2 bg-slate-50 p-2 rounded-lg";
             totalDiv.innerHTML = `
@@ -569,73 +1061,437 @@
 
         function removeItemFromCart(prodId) {
             cart = cart.filter(c => c.product.id !== prodId);
-            
-            // Sync current list display
             const disp = document.getElementById(`qty-disp-${prodId}`);
             if (disp) disp.innerText = "0";
 
             renderCart();
-            showToast("Item dihapus dari pesanan.");
+            showToast("Item dihapus.");
         }
 
-        // PO SUBMISSION
-        async function submitPO() {
+        // ==========================================
+        // DRAFT PO STORAGE & SAVING SYSTEM
+        // ==========================================
+        function saveToDraftList() {
             if (cart.length === 0) {
-                showToast("Daftar pesanan kosong! Tidak bisa kirim PO.");
+                showToast("Keranjang PO kosong! Harap tambahkan barang.");
                 return;
             }
 
-            const timestamp = new Date().toLocaleString('id-ID');
-            const orderId = `PO-${Date.now().toString().slice(-6)}`;
             const notes = document.getElementById('poNotes').value.trim();
+            const orderId = `PO-${Date.now().toString().slice(-6)}`;
+            
+            // Check if this store already has a draft, if yes, we overwrite/merge
+            const existingIndex = draft_pos.findIndex(d => d.toko.id === currentStore.id);
+            const totalVal = cart.reduce((acc, item) => acc + (item.product.price * item.qty), 0);
 
-            // Prepare transaction record to save
-            const newRecords = cart.map(item => ({
+            const draftPO = {
                 id_order: orderId,
-                tanggal: timestamp,
-                salesman: activeSales,
-                kode_toko: currentStore.id,
-                nama_toko: currentStore.name,
-                alamat_toko: currentStore.address,
-                kode_barang: item.product.id,
-                nama_barang: item.product.name,
-                qty: item.qty,
-                satuan: item.product.unit,
-                harga: item.product.price,
-                subtotal: item.product.price * item.qty,
+                tanggal: new Date().toLocaleString('id-ID'),
+                salesman: activeSales.name,
+                kode_sales: activeSales.id, // Menyertakan Kode Salesman
+                toko: { ...currentStore },
+                items: cart.map(item => ({
+                    product: { ...item.product },
+                    qty: item.qty,
+                    subtotal: item.product.price * item.qty
+                })),
+                total: totalVal,
                 catatan: notes
-            }));
+            };
 
-            // Save locally for admin export
-            transactions.push(...newRecords);
+            if (existingIndex > -1) {
+                draft_pos[existingIndex] = draftPO;
+            } else {
+                draft_pos.push(draftPO);
+            }
+
+            // Save draft to Local Storage
+            localStorage.setItem('qapp_draft_pos', JSON.stringify(draft_pos));
+            
+            showToast(`PO ${currentStore.name} disimpan ke draft.`);
+            
+            // Reset state
+            cart = [];
+            currentStore = null;
+            selectedStoreTemp = null;
+            document.getElementById('poNotes').value = "";
+            document.getElementById('selectedStoreCard').classList.add('hidden');
+            
+            updateDraftBadge();
+            
+            // Switch view automatically to show the list of POs
+            switchTab('draft');
+        }
+
+        // ==========================================
+        // STEP 4: RENDER & MANAGE DRAFT LIST
+        // ==========================================
+        function renderDraftPOs() {
+            const container = document.getElementById('draftPOContainer');
+            const grandTotalEl = document.getElementById('grandTotalDrafts');
+            const btnSubmit = document.getElementById('btnSubmitAllDrafts');
+            container.innerHTML = "";
+
+            // Update info summary nama sales dan jumlah PO di bagian bawah akumulasi
+            const summarySalesName = document.getElementById('summarySalesName');
+            const summaryTotalPOs = document.getElementById('summaryTotalPOs');
+            
+            if (activeSales) {
+                summarySalesName.innerText = `${activeSales.name} (${activeSales.id})`;
+                summaryTotalPOs.innerText = `${draft_pos.length} Toko`;
+            } else {
+                summarySalesName.innerText = "-";
+                summaryTotalPOs.innerText = "0 Toko";
+            }
+
+            if (draft_pos.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 text-slate-400">
+                        <i data-lucide="inbox" class="w-12 h-12 mx-auto text-slate-300 mb-2"></i>
+                        <p class="text-sm">Belum ada draft PO yang disimpan.</p>
+                        <button onclick="switchTab('kunjungan')" class="mt-4 px-4 py-2 bg-blue-100 hover:bg-blue-200 text-blue-700 font-semibold text-xs rounded-xl transition">
+                            Mulai Cari Toko
+                        </button>
+                    </div>
+                `;
+                grandTotalEl.innerText = "Rp 0";
+                btnSubmit.disabled = true;
+                btnSubmit.className = "w-full py-3 bg-slate-200 text-slate-400 font-bold rounded-xl cursor-not-allowed flex items-center justify-center space-x-2";
+                return;
+            }
+
+            btnSubmit.disabled = false;
+            btnSubmit.className = "w-full py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-lg shadow-green-100 transition duration-200 flex items-center justify-center space-x-2";
+
+            let grandTotal = 0;
+
+            draft_pos.forEach(draft => {
+                grandTotal += draft.total;
+
+                const div = document.createElement('div');
+                div.className = "p-4 bg-slate-50 border border-slate-100 rounded-xl space-y-3";
+                div.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h4 class="font-bold text-slate-800 text-sm leading-snug">${draft.toko.name}</h4>
+                            <p class="text-[10px] text-slate-500 mt-0.5">${draft.toko.address}</p>
+                        </div>
+                        <span class="text-[10px] bg-slate-200 text-slate-600 px-2 py-0.5 rounded-md font-mono">${draft.id_order}</span>
+                    </div>
+
+                    <div class="flex justify-between items-center text-xs text-slate-500">
+                        <span>${draft.items.length} Macam Barang</span>
+                        <span class="font-bold text-slate-800">Total: Rp ${draft.total.toLocaleString('id-ID')}</span>
+                    </div>
+
+                    <div class="flex space-x-2 pt-1 border-t border-slate-100">
+                        <button onclick="deleteDraftPO('${draft.id_order}')" class="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition" title="Hapus PO Toko Ini">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="openDraftDetail('${draft.id_order}')" class="flex-grow py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 font-semibold rounded-lg text-xs transition flex items-center justify-center space-x-1">
+                            <i data-lucide="edit" class="w-3.5 h-3.5"></i>
+                            <span>Detail / Edit PO & Tambah Barang</span>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+
+            grandTotalEl.innerText = `Rp ${grandTotal.toLocaleString('id-ID')}`;
+            lucide.createIcons();
+        }
+
+        function deleteDraftPO(orderId) {
+            const draft = draft_pos.find(d => d.id_order === orderId);
+            if (!draft) return;
+
+            openCustomModal(
+                "Hapus Draft PO?",
+                `Apakah Anda yakin ingin menghapus seluruh draft PO untuk ${draft.toko.name}?`,
+                [
+                    {
+                        text: 'Batal',
+                        class: 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                    },
+                    {
+                        text: 'Hapus PO',
+                        class: 'bg-rose-600 hover:bg-rose-700 text-white',
+                        callback: () => {
+                            draft_pos = draft_pos.filter(d => d.id_order !== orderId);
+                            localStorage.setItem('qapp_draft_pos', JSON.stringify(draft_pos));
+                            updateDraftBadge();
+                            renderDraftPOs();
+                            showToast("Draft PO berhasil dihapus.");
+                        }
+                    }
+                ],
+                true
+            );
+        }
+
+        // ==========================================
+        // DRAFT DETAIL EDITOR MODAL
+        // ==========================================
+        function openDraftDetail(orderId) {
+            const draft = draft_pos.find(d => d.id_order === orderId);
+            if (!draft) return;
+
+            selectedDetailDraftId = orderId;
+            document.getElementById('detailStoreName').innerText = draft.toko.name;
+            document.getElementById('detailStoreId').innerText = `Kode: ${draft.toko.id} | No PO: ${draft.id_order}`;
+            document.getElementById('detailStoreNotes').value = draft.catatan || "";
+
+            renderDraftDetailItems(draft);
+            clearModalAddProductSearch();
+
+            // Bind Hapus PO button di modal
+            const btnDel = document.getElementById('btnDeleteEntireDraft');
+            btnDel.onclick = () => {
+                closeDraftDetail();
+                deleteDraftPO(orderId);
+            };
+
+            document.getElementById('draftDetailModal').classList.remove('hidden');
+        }
+
+        function closeDraftDetail() {
+            document.getElementById('draftDetailModal').classList.add('hidden');
+            selectedDetailDraftId = null;
+            renderDraftPOs();
+        }
+
+        function renderDraftDetailItems(draft) {
+            const container = document.getElementById('detailItemsContainer');
+            container.innerHTML = "";
+
+            draft.items.forEach(item => {
+                const row = document.createElement('div');
+                row.className = "py-2.5 flex items-center justify-between";
+                row.innerHTML = `
+                    <div class="flex-grow pr-2">
+                        <div class="font-medium text-slate-800 text-xs">${item.product.name}</div>
+                        <div class="text-[10px] text-slate-400 mt-0.5">
+                            Rp ${item.product.price.toLocaleString('id-ID')} / ${item.product.unit}
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button onclick="changeDetailQty('${draft.id_order}', '${item.product.id}', -1)" class="w-6 h-6 rounded-md bg-slate-100 text-slate-600 font-bold flex items-center justify-center text-xs">-</button>
+                        <span class="w-8 text-center font-bold text-xs text-slate-800">${item.qty}</span>
+                        <button onclick="changeDetailQty('${draft.id_order}', '${item.product.id}', 1)" class="w-6 h-6 rounded-md bg-blue-50 text-blue-600 font-bold flex items-center justify-center text-xs">+</button>
+                        <button onclick="deleteDetailItem('${draft.id_order}', '${item.product.id}')" class="p-1 text-rose-500 hover:text-rose-700 ml-1">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+
+            document.getElementById('detailStoreTotal').innerText = `Rp ${draft.total.toLocaleString('id-ID')}`;
+            lucide.createIcons();
+        }
+
+        function changeDetailQty(orderId, prodId, diff) {
+            const draftIndex = draft_pos.findIndex(d => d.id_order === orderId);
+            if (draftIndex === -1) return;
+
+            const draft = draft_pos[draftIndex];
+            const itemIndex = draft.items.findIndex(i => i.product.id === prodId);
+            if (itemIndex === -1) return;
+
+            draft.items[itemIndex].qty += diff;
+            
+            // If qty drops to 0, delete item
+            if (draft.items[itemIndex].qty <= 0) {
+                draft.items.splice(itemIndex, 1);
+            } else {
+                draft.items[itemIndex].subtotal = draft.items[itemIndex].product.price * draft.items[itemIndex].qty;
+            }
+
+            // If draft contains no items left, remove entire draft PO
+            if (draft.items.length === 0) {
+                draft_pos.splice(draftIndex, 1);
+                closeDraftDetail();
+                showToast("PO dihapus karena tidak ada barang tersisa.");
+            } else {
+                // Recalculate draft total
+                draft.total = draft.items.reduce((acc, cur) => acc + cur.subtotal, 0);
+                renderDraftDetailItems(draft);
+            }
+
+            localStorage.setItem('qapp_draft_pos', JSON.stringify(draft_pos));
+            updateDraftBadge();
+        }
+
+        function deleteDetailItem(orderId, prodId) {
+            changeDetailQty(orderId, prodId, -999999);
+        }
+
+        function saveDetailStoreNotes() {
+            if (!selectedDetailDraftId) return;
+            const draft = draft_pos.find(d => d.id_order === selectedDetailDraftId);
+            if (!draft) return;
+
+            draft.catatan = document.getElementById('detailStoreNotes').value.trim();
+            localStorage.setItem('qapp_draft_pos', JSON.stringify(draft_pos));
+        }
+
+        // ========================================================
+        // ADD NEW PRODUCTS DIRECTLY WITHIN DRAFT DETAIL MODAL
+        // ========================================================
+        function filterModalAddProducts() {
+            const term = document.getElementById('modalAddProductSearch').value.toLowerCase();
+            const container = document.getElementById('modalAddProductList');
+            
+            if (!term) {
+                container.innerHTML = "";
+                container.classList.add('hidden');
+                return;
+            }
+
+            const filtered = products.filter(p => p.name.toLowerCase().includes(term) || p.id.toLowerCase().includes(term));
+            container.innerHTML = "";
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="p-2 text-center text-xs text-slate-400">Barang tidak terdaftar</div>`;
+                container.classList.remove('hidden');
+                return;
+            }
+
+            filtered.forEach(prod => {
+                const div = document.createElement('div');
+                div.className = "p-2 hover:bg-blue-50 cursor-pointer flex justify-between items-center text-xs transition";
+                div.innerHTML = `
+                    <div class="flex flex-col">
+                        <span class="font-medium text-slate-800">${prod.name}</span>
+                        <span class="text-[9px] text-slate-450 font-mono">${prod.id} • ${prod.unit}</span>
+                    </div>
+                    <span class="font-bold text-blue-600">Rp ${prod.price.toLocaleString('id-ID')}</span>
+                `;
+                div.onclick = () => addProductToActiveDraft(prod);
+                container.appendChild(div);
+            });
+            container.classList.remove('hidden');
+        }
+
+        function clearModalAddProductSearch() {
+            document.getElementById('modalAddProductSearch').value = "";
+            const container = document.getElementById('modalAddProductList');
+            container.innerHTML = "";
+            container.classList.add('hidden');
+        }
+
+        function addProductToActiveDraft(prod) {
+            if (!selectedDetailDraftId) return;
+            
+            const draftIndex = draft_pos.findIndex(d => d.id_order === selectedDetailDraftId);
+            if (draftIndex === -1) return;
+
+            const draft = draft_pos[draftIndex];
+            const itemIndex = draft.items.findIndex(i => i.product.id === prod.id);
+
+            if (itemIndex > -1) {
+                draft.items[itemIndex].qty += 1;
+                draft.items[itemIndex].subtotal = draft.items[itemIndex].product.price * draft.items[itemIndex].qty;
+            } else {
+                draft.items.push({
+                    product: { ...prod },
+                    qty: 1,
+                    subtotal: prod.price
+                });
+            }
+
+            // Recalculate draft total
+            draft.total = draft.items.reduce((acc, cur) => acc + cur.subtotal, 0);
+            
+            localStorage.setItem('qapp_draft_pos', JSON.stringify(draft_pos));
+            
+            renderDraftDetailItems(draft);
+            clearModalAddProductSearch();
+            showToast("Barang ditambahkan ke PO.");
+        }
+
+        // ==========================================
+        // SUBMIT & BULK DEPLOYMENT OF DRAFTS
+        // ==========================================
+        function confirmSubmitAllDrafts() {
+            openCustomModal(
+                "Kirim Semua PO?",
+                `Apakah Anda yakin data ${draft_pos.length} toko sudah lengkap dan siap dikirim ke admin?`,
+                [
+                    {
+                        text: 'Periksa Kembali',
+                        class: 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                    },
+                    {
+                        text: 'Ya, Kirim Semua',
+                        class: 'bg-green-600 hover:bg-green-700 text-white',
+                        callback: processSubmitAllDrafts
+                    }
+                ],
+                false
+            );
+        }
+
+        async function processSubmitAllDrafts() {
+            const flatRecords = [];
+            
+            draft_pos.forEach(draft => {
+                draft.items.forEach(item => {
+                    flatRecords.push({
+                        id_order: draft.id_order,
+                        tanggal: draft.tanggal,
+                        kode_sales: draft.kode_sales, // Menyimpan kode sales
+                        salesman: draft.salesman,
+                        kode_toko: draft.toko.id,
+                        nama_toko: draft.toko.name,
+                        alamat_toko: draft.toko.address,
+                        kode_barang: item.product.id,
+                        nama_barang: item.product.name,
+                        qty: item.qty,
+                        satuan: item.product.unit,
+                        harga: item.product.price,
+                        subtotal: item.subtotal,
+                        catatan: draft.catatan
+                    });
+                });
+            });
+
+            // Push to finalized database
+            transactions.push(...flatRecords);
             localStorage.setItem('qapp_transactions', JSON.stringify(transactions));
             updateCountsUI();
 
-            // Optional: Webhook to Google Sheets
+            // Cloud sync webhook google sheets
             const webhookUrl = localStorage.getItem('qapp_gsheet_url');
             let cloudSynced = false;
 
             if (webhookUrl) {
                 showToast("Mengirim ke Google Sheets...");
-                cloudSynced = await sendToGoogleSheet(webhookUrl, newRecords);
+                cloudSynced = await sendToGoogleSheet(webhookUrl, flatRecords);
             }
 
-            // Success feedback
-            showSuccessModal(orderId, cloudSynced);
+            // Clear draft list
+            const completedCount = draft_pos.length;
+            draft_pos = [];
+            localStorage.removeItem('qapp_draft_pos');
+            updateDraftBadge();
 
-            // Reset state
-            cart = [];
-            document.getElementById('poNotes').value = "";
-            clearSearchProduct();
-            renderCart();
+            // Notify Success
+            const cloudMsg = cloudSynced ? "Sukses tersinkron ke Google Sheets & Local" : "Tersimpan di Penyimpanan Lokal";
+            showCustomAlert(
+                "PO Berhasil Terkirim!",
+                `Berhasil mengirim PO dari ${completedCount} Toko.\nStatus: ${cloudMsg}.\n\nSilakan informasikan admin Anda untuk mendownload rekap PO terbaru.`,
+                () => {
+                    switchTab('kunjungan');
+                }
+            );
         }
 
         async function sendToGoogleSheet(url, records) {
             try {
-                // Post payload
-                const response = await fetch(url, {
+                await fetch(url, {
                     method: 'POST',
-                    mode: 'no-cors', // standard workaround for App Script CORS issues
+                    mode: 'no-cors',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ data: records })
                 });
@@ -646,12 +1502,9 @@
             }
         }
 
-        function showSuccessModal(orderId, isCloud) {
-            const syncStatusText = isCloud ? "Tersimpan di Cloud Google Sheets & Local" : "Tersimpan di Penyimpanan Aplikasi Lokal";
-            alert(`✅ PO BERHASIL DIKIRIM!\nNo. PO: ${orderId}\n\nStatus: ${syncStatusText}\n\nSales dapat melanjutkan kunjungan ke toko berikutnya.`);
-        }
-
-        // ADMIN FUNCTIONS
+        // ==========================================
+        // ADMIN & MASTER DATA MANAGEMENT FUNCTIONS
+        // ==========================================
         function showAdminPanel() {
             document.getElementById('adminPanel').classList.remove('hidden');
             document.getElementById('stepLogin').classList.add('hidden');
@@ -662,7 +1515,6 @@
             document.getElementById('stepLogin').classList.remove('hidden');
         }
 
-        // IMPORT MASTER DATA MODAL ENGINE
         function openImportModal(type) {
             currentImportType = type;
             const modal = document.getElementById('importModal');
@@ -673,22 +1525,30 @@
             modal.classList.remove('hidden');
             area.value = "";
 
-            if (type === 'store') {
+            if (type === 'salesman') {
+                title.innerText = "Import Data Salesman (QAPP)";
+                guide.innerHTML = `
+                    <div><strong>Format (Pemisah Titik Koma [;] atau Tab Excel):</strong></div>
+                    <div>KodeSales;NamaSalesman</div>
+                    <div>S001;Budi Santoso</div>
+                `;
+                area.placeholder = "S001;Budi Santoso\nS002;Andi Wijaya";
+            } else if (type === 'store') {
                 title.innerText = "Import Data Toko (QAPP)";
                 guide.innerHTML = `
-                    <div><strong>Contoh format (gunakan pemisah titik koma ; atau tab):</strong></div>
+                    <div><strong>Format (Pemisah Titik Koma [;] atau Tab Excel):</strong></div>
                     <div>KodeToko;NamaToko;Alamat</div>
-                    <div>T001;Toko Jaya Raya;Jl. Melati No.1</div>
+                    <div>T001;Toko Sinar Jaya;Jl. Dahlia No. 4</div>
                 `;
-                area.placeholder = "T001;Toko Berkah;Jl. Merdeka No. 10\nT002;Warung Sejahtera;Pasar Induk";
+                area.placeholder = "T001;Toko Jaya Raya;Jl. Melati No. 1\nT002;Warung Sejahtera;Pasar Baru";
             } else {
                 title.innerText = "Import Data Barang (QAPP)";
                 guide.innerHTML = `
-                    <div><strong>Contoh format (gunakan pemisah titik koma ; atau tab):</strong></div>
+                    <div><strong>Format (Pemisah Titik Koma [;] atau Tab Excel):</strong></div>
                     <div>KodeBarang;NamaBarang;Harga;Satuan</div>
-                    <div>B001;Minyak Goreng Bimoli;19500;Pcs</div>
+                    <div>B001;Minyak Bimoli 1L;19500;Pcs</div>
                 `;
-                area.placeholder = "B001;Kopi ABC 20g;1500;Pcs\nB002;Garam Dapur Cap Ibu;3500;Bks";
+                area.placeholder = "B001;Minyak Bimoli 1L;19500;Pcs\nB002;Gula Pasir 1Kg;16500;Pcs";
             }
         }
 
@@ -709,14 +1569,17 @@
             lines.forEach((line) => {
                 if (!line.trim()) return;
 
-                // Split by semicolon, comma, or Tab (from excel paste)
                 let delimiter = ';';
                 if (line.includes('\t')) delimiter = '\t';
                 else if (!line.includes(';') && line.includes(',')) delimiter = ',';
 
                 const cols = line.split(delimiter).map(c => c.trim());
 
-                if (currentImportType === 'store') {
+                if (currentImportType === 'salesman') {
+                    if (cols.length >= 2) {
+                        parsedData.push({ id: cols[0], name: cols[1] });
+                    }
+                } else if (currentImportType === 'store') {
                     if (cols.length >= 2) {
                         parsedData.push({
                             id: cols[0],
@@ -737,34 +1600,42 @@
             });
 
             if (parsedData.length === 0) {
-                showToast("Format teks salah. Tidak dapat mengurai data.");
+                showToast("Format teks salah. Gagal mengurai data.");
                 return;
             }
 
-            if (currentImportType === 'store') {
+            if (currentImportType === 'salesman') {
+                salesmen = parsedData;
+                localStorage.setItem('qapp_salesmen', JSON.stringify(salesmen));
+                showToast(`Berhasil menyimpan ${salesmen.length} Salesman.`);
+                filterSalesmen();
+            } else if (currentImportType === 'store') {
                 stores = parsedData;
                 localStorage.setItem('qapp_stores', JSON.stringify(stores));
-                showToast(`Berhasil menyimpan ${stores.length} data Toko baru!`);
+                showToast(`Berhasil menyimpan ${stores.length} Toko.`);
+                filterStoresCheckIn();
             } else {
                 products = parsedData;
                 localStorage.setItem('qapp_products', JSON.stringify(products));
-                showToast(`Berhasil menyimpan ${products.length} data Barang baru!`);
+                showToast(`Berhasil menyimpan ${products.length} Barang.`);
             }
 
             updateCountsUI();
             closeImportModal();
         }
 
-        // EXPORT PO TRANSACTIONS TO EXCEL / CSV
+        // ==========================================
+        // TRANSACTION EXPORT / DOWNLOAD FOR ADMIN
+        // ==========================================
         function exportToCSV() {
             if (transactions.length === 0) {
                 showToast("Tidak ada data PO untuk diunduh.");
                 return;
             }
 
-            // Headers for QAPP Import or Admin Review
+            // MENYERTAKAN KODE SALES PADA FORMAT EKSPOR CSV
             const headers = [
-                "ID Order", "Tanggal", "Salesman", "Kode Toko", "Nama Toko", 
+                "ID Order", "Tanggal", "Kode Sales", "Salesman", "Kode Toko", "Nama Toko", 
                 "Alamat Toko", "Kode Barang", "Nama Barang", "Qty", "Satuan", "Harga", "Subtotal", "Catatan"
             ];
 
@@ -774,6 +1645,7 @@
                 const values = [
                     `"${row.id_order}"`,
                     `"${row.tanggal}"`,
+                    `"${row.kode_sales || ''}"`, // Kode Sales dimasukkan di kolom ke-3
                     `"${row.salesman.replace(/"/g, '""')}"`,
                     `"${row.kode_toko}"`,
                     `"${row.nama_toko.replace(/"/g, '""')}"`,
@@ -789,14 +1661,12 @@
                 csvRows.push(values.join(','));
             });
 
-            const csvString = "\uFEFF" + csvRows.join('\n'); // Add BOM for Excel UTF-8 display compatibility
+            const csvString = "\uFEFF" + csvRows.join('\n'); // Add BOM for Excel compatibility
             const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
             
-            // Generate Filename
             const dateStr = new Date().toISOString().slice(0, 10);
             const filename = `PO_SALES_QAPP_${dateStr}.csv`;
 
-            // Download Trigger
             const link = document.createElement("a");
             if (link.download !== undefined) {
                 const url = URL.createObjectURL(blob);
@@ -810,13 +1680,28 @@
             }
         }
 
-        function clearAllPOData() {
-            if (confirm("🚨 PERINGATAN!\n\nApakah Anda yakin ingin menghapus seluruh riwayat inputan PO Sales di aplikasi ini? Pastikan Anda sudah mengunduhnya terlebih dahulu.")) {
-                transactions = [];
-                localStorage.removeItem('qapp_transactions');
-                updateCountsUI();
-                showToast("Semua database PO dibersihkan.");
-            }
+        function confirmClearAllPOData() {
+            openCustomModal(
+                "Reset Semua PO Terinput?",
+                "Tindakan ini akan menghapus permanen seluruh riwayat transaksi PO yang tersimpan secara lokal pada database admin. Pastikan Anda sudah mengunduhnya.",
+                [
+                    {
+                        text: 'Batal',
+                        class: 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                    },
+                    {
+                        text: 'Reset Database PO',
+                        class: 'bg-rose-600 hover:bg-rose-700 text-white',
+                        callback: () => {
+                            transactions = [];
+                            localStorage.removeItem('qapp_transactions');
+                            updateCountsUI();
+                            showToast("Semua database PO dibersihkan.");
+                        }
+                    }
+                ],
+                true
+            );
         }
 
         function saveGSheetUrl() {
