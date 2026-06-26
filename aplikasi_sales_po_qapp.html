@@ -476,6 +476,51 @@
 
     <!-- CONTEXT SCRIPT FOR ENGINE -->
     <script>
+        // HELPERS FOR PARSING AND FORMATTING CURRENCY
+        function parseExcelPrice(val) {
+            if (!val) return 0;
+            let s = val.trim().replace(/[^0-9.,-]/g, '');
+            if (!s) return 0;
+            
+            const dotCount = (s.match(/\./g) || []).length;
+            const commaCount = (s.match(/,/g) || []).length;
+            
+            if (dotCount > 0 && commaCount > 0) {
+                if (s.indexOf(',') < s.indexOf('.')) {
+                    s = s.replace(/,/g, '');
+                } else {
+                    s = s.replace(/\./g, '').replace(/,/g, '.');
+                }
+            } else if (commaCount > 0) {
+                if (commaCount === 1) {
+                    const parts = s.split(',');
+                    if (parts[1].length === 2 || parts[1].length === 1) {
+                        s = s.replace(/,/g, '.');
+                    } else {
+                        s = s.replace(/,/g, '');
+                    }
+                } else {
+                    s = s.replace(/,/g, '');
+                }
+            } else if (dotCount > 0) {
+                if (dotCount === 1) {
+                    const parts = s.split('.');
+                    if (parts[1].length === 2 || parts[1].length === 1) {
+                        // Decimal marker
+                    } else {
+                        s = s.replace(/\./g, '');
+                    }
+                } else {
+                    s = s.replace(/\./g, '');
+                }
+            }
+            return parseFloat(s) || 0;
+        }
+
+        function formatRupiah(num) {
+            return (num || 0).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        }
+
         // MASTER DATA IN-MEMORY / LOCAL STORAGE
         let salesmen = [
             { id: "S001", name: "Budi Santoso" },
@@ -492,11 +537,11 @@
         ];
 
         let products = [
-            { id: "B001", name: "Minyak Goreng Sawit 1L", price: 18000, unit: "Pcs" },
-            { id: "B002", name: "Gula Pasir Putih 1Kg", price: 16500, unit: "Pcs" },
-            { id: "B003", name: "Kopi Instant Sachet Pack", price: 12000, unit: "Pack" },
-            { id: "B004", name: "Susu Kental Manis Kaleng", price: 14000, unit: "Kaleng" },
-            { id: "B005", name: "Teh Celup Kotak (isi 25)", price: 6000, unit: "Box" }
+            { id: "B001", name: "Minyak Goreng Sawit 1L", price: 18000, unit: "Pcs", packUnit: "Dus", isi: 12 },
+            { id: "B002", name: "Gula Pasir Putih 1Kg", price: 16500, unit: "Pcs", packUnit: "Pack", isi: 10 },
+            { id: "B003", name: "Kopi Instant Sachet Pack", price: 12000, unit: "Pcs", packUnit: "Dus", isi: 20 },
+            { id: "B004", name: "Susu Kental Manis Kaleng", price: 14000, unit: "Pcs", packUnit: "Dus", isi: 24 },
+            { id: "B005", name: "Teh Celup Kotak (isi 25)", price: 6000, unit: "Pcs", packUnit: "Box", isi: 5 }
         ];
 
         // SESSION STATE
@@ -960,10 +1005,11 @@
                 row.innerHTML = `
                     <div class="flex-grow pr-2">
                         <div class="font-semibold text-slate-800 text-sm leading-snug">${prod.name}</div>
-                        <div class="text-xs text-slate-400 flex items-center space-x-1 mt-0.5">
+                        <div class="text-xs text-slate-400 flex items-center flex-wrap gap-1 mt-0.5">
                             <span>Kode: ${prod.id}</span>
                             <span>•</span>
-                            <span>Rp ${prod.price.toLocaleString('id-ID')} / ${prod.unit}</span>
+                            <span class="font-medium text-blue-600">Rp ${formatRupiah(prod.price)} / ${prod.unit}</span>
+                            ${prod.packUnit && prod.isi ? `<span class="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-semibold">${prod.packUnit} @ ${prod.isi}</span>` : ''}
                         </div>
                     </div>
                     <div class="flex items-center space-x-2">
@@ -1035,11 +1081,11 @@
                     <div class="flex-grow">
                         <div class="font-medium text-slate-800">${item.product.name}</div>
                         <div class="text-xs text-slate-400">
-                            ${item.qty} ${item.product.unit} × Rp ${item.product.price.toLocaleString('id-ID')}
+                            ${item.qty} ${item.product.unit} ${item.product.packUnit ? `(${item.product.packUnit} @ ${item.product.isi})` : ''} × Rp ${formatRupiah(item.product.price)}
                         </div>
                     </div>
                     <div class="text-right flex items-center space-x-3">
-                        <span class="font-bold text-slate-800">Rp ${subtotal.toLocaleString('id-ID')}</span>
+                        <span class="font-bold text-slate-800">Rp ${formatRupiah(subtotal)}</span>
                         <button onclick="removeItemFromCart('${item.product.id}')" class="text-rose-500 hover:text-rose-700">
                             <i data-lucide="trash-2" class="w-4 h-4"></i>
                         </button>
@@ -1053,7 +1099,7 @@
             totalDiv.className = "flex justify-between items-center font-bold text-slate-800 text-base pt-2 bg-slate-50 p-2 rounded-lg";
             totalDiv.innerHTML = `
                 <span>Estimasi Total:</span>
-                <span class="text-blue-600">Rp ${totalBelanja.toLocaleString('id-ID')}</span>
+                <span class="text-blue-600">Rp ${formatRupiah(totalBelanja)}</span>
             `;
             cartContainer.appendChild(totalDiv);
             lucide.createIcons();
@@ -1181,7 +1227,7 @@
 
                     <div class="flex justify-between items-center text-xs text-slate-500">
                         <span>${draft.items.length} Macam Barang</span>
-                        <span class="font-bold text-slate-800">Total: Rp ${draft.total.toLocaleString('id-ID')}</span>
+                        <span class="font-bold text-slate-800">Total: Rp ${formatRupiah(draft.total)}</span>
                     </div>
 
                     <div class="flex space-x-2 pt-1 border-t border-slate-100">
@@ -1197,7 +1243,7 @@
                 container.appendChild(div);
             });
 
-            grandTotalEl.innerText = `Rp ${grandTotal.toLocaleString('id-ID')}`;
+            grandTotalEl.innerText = `Rp ${formatRupiah(grandTotal)}`;
             lucide.createIcons();
         }
 
@@ -1271,7 +1317,7 @@
                     <div class="flex-grow pr-2">
                         <div class="font-medium text-slate-800 text-xs">${item.product.name}</div>
                         <div class="text-[10px] text-slate-400 mt-0.5">
-                            Rp ${item.product.price.toLocaleString('id-ID')} / ${item.product.unit}
+                            Rp ${formatRupiah(item.product.price)} / ${item.product.unit} ${item.product.packUnit ? `(${item.product.packUnit} @ ${item.product.isi})` : ''}
                         </div>
                     </div>
                     <div class="flex items-center space-x-2">
@@ -1286,7 +1332,7 @@
                 container.appendChild(row);
             });
 
-            document.getElementById('detailStoreTotal').innerText = `Rp ${draft.total.toLocaleString('id-ID')}`;
+            document.getElementById('detailStoreTotal').innerText = `Rp ${formatRupiah(draft.total)}`;
             lucide.createIcons();
         }
 
@@ -1363,9 +1409,9 @@
                 div.innerHTML = `
                     <div class="flex flex-col">
                         <span class="font-medium text-slate-800">${prod.name}</span>
-                        <span class="text-[9px] text-slate-450 font-mono">${prod.id} • ${prod.unit}</span>
+                        <span class="text-[9px] text-slate-450 font-mono">${prod.id} • ${prod.unit} ${prod.packUnit ? `(${prod.packUnit} @ ${prod.isi})` : ''}</span>
                     </div>
-                    <span class="font-bold text-blue-600">Rp ${prod.price.toLocaleString('id-ID')}</span>
+                    <span class="font-bold text-blue-600 font-mono">Rp ${formatRupiah(prod.price)}</span>
                 `;
                 div.onclick = () => addProductToActiveDraft(prod);
                 container.appendChild(div);
@@ -1528,27 +1574,27 @@
             if (type === 'salesman') {
                 title.innerText = "Import Data Salesman (QAPP)";
                 guide.innerHTML = `
-                    <div><strong>Format (Pemisah Titik Koma [;] atau Tab Excel):</strong></div>
-                    <div>KodeSales;NamaSalesman</div>
-                    <div>S001;Budi Santoso</div>
+                    <div><strong>Format Kolom Excel (Pemisah Tab atau Kolom Excel):</strong></div>
+                    <div class="font-bold text-blue-600">kode sales [Tab] nama sales</div>
+                    <div class="mt-1 text-[10px] text-slate-500">Contoh: S001 [Tab] Budi Santoso</div>
                 `;
-                area.placeholder = "S001;Budi Santoso\nS002;Andi Wijaya";
+                area.placeholder = "S001\tBudi Santoso\nS002\tAndi Wijaya";
             } else if (type === 'store') {
                 title.innerText = "Import Data Toko (QAPP)";
                 guide.innerHTML = `
-                    <div><strong>Format (Pemisah Titik Koma [;] atau Tab Excel):</strong></div>
-                    <div>KodeToko;NamaToko;Alamat</div>
-                    <div>T001;Toko Sinar Jaya;Jl. Dahlia No. 4</div>
+                    <div><strong>Format Kolom Excel (Pemisah Tab atau Kolom Excel):</strong></div>
+                    <div class="font-bold text-blue-600">kode toko [Tab] nama toko [Tab] alamat toko</div>
+                    <div class="mt-1 text-[10px] text-slate-500">Contoh: T001 [Tab] Toko Sinar Rejeki [Tab] Jl. Raya Utama No. 45</div>
                 `;
-                area.placeholder = "T001;Toko Jaya Raya;Jl. Melati No. 1\nT002;Warung Sejahtera;Pasar Baru";
+                area.placeholder = "T001\tToko Sinar Rejeki\tJl. Raya Utama No. 45\nT002\tWarung Berkah Abadi\tKampung Damai RT 03";
             } else {
                 title.innerText = "Import Data Barang (QAPP)";
                 guide.innerHTML = `
-                    <div><strong>Format (Pemisah Titik Koma [;] atau Tab Excel):</strong></div>
-                    <div>KodeBarang;NamaBarang;Harga;Satuan</div>
-                    <div>B001;Minyak Bimoli 1L;19500;Pcs</div>
+                    <div><strong>Format Kolom Excel (Pemisah Tab atau Kolom Excel):</strong></div>
+                    <div class="font-bold text-blue-600">KODE | Nama Barang | PACK | ISI | HARGA | SUP | JENIS BARANG</div>
+                    <div class="mt-1 text-[9px] text-slate-500 text-rose-600 font-semibold">Cukup copy semua kolom di atas dari Excel tanpa baris Judul (Header).</div>
                 `;
-                area.placeholder = "B001;Minyak Bimoli 1L;19500;Pcs\nB002;Gula Pasir 1Kg;16500;Pcs";
+                area.placeholder = "B001\tMinyak Goreng Sawit 1L\tDus\t12\t180000\tSUP01\tSembako\nB002\tGula Pasir Putih 1Kg\tPack\t10\t165000\tSUP01\tSembako";
             }
         }
 
@@ -1576,10 +1622,15 @@
                 const cols = line.split(delimiter).map(c => c.trim());
 
                 if (currentImportType === 'salesman') {
+                    // QAPP: kode sales | nama sales
                     if (cols.length >= 2) {
-                        parsedData.push({ id: cols[0], name: cols[1] });
+                        parsedData.push({ 
+                            id: cols[0], 
+                            name: cols[1] 
+                        });
                     }
                 } else if (currentImportType === 'store') {
+                    // QAPP: kode toko | nama toko | alamat toko
                     if (cols.length >= 2) {
                         parsedData.push({
                             id: cols[0],
@@ -1588,19 +1639,32 @@
                         });
                     }
                 } else if (currentImportType === 'product') {
-                    if (cols.length >= 3) {
+                    // QAPP: KODE | Nama Barang | PACK | ISI | HARGA | SUP | JENIS BARANG
+                    // Indeks: 0=KODE, 1=Nama Barang, 2=PACK, 3=ISI, 4=HARGA
+                    if (cols.length >= 5) {
+                        const packUnit = cols[2] || 'Pcs';
+                        const isi = parseInt(cols[3]) || 1;
+                        const rawPrice = parseExcelPrice(cols[4]);
+                        
+                        // Harga Excel "1,441.44" terurai akurat menjadi 1441.44 (harga per pcs)
+                        // Jadi kita simpan langsung harga per pcs tersebut
+                        const pricePerPcs = rawPrice;
+                        
                         parsedData.push({
                             id: cols[0],
                             name: cols[1],
-                            price: parseInt(cols[2].replace(/[^\d]/g, '')) || 0,
-                            unit: cols[3] || 'Pcs'
+                            price: pricePerPcs,  // Harga disimpan sebagai harga per pcs
+                            unit: 'Pcs',         // Satuan transaksi sales adalah Pcs
+                            packUnit: packUnit,  // Satuan karton asli (contoh: CRT)
+                            isi: isi,            // Isi karton asli (contoh: 60)
+                            originalPrice: rawPrice
                         });
                     }
                 }
             });
 
             if (parsedData.length === 0) {
-                showToast("Format teks salah. Gagal mengurai data.");
+                showToast("Format teks salah atau kolom tidak lengkap sesuai format QAPP.");
                 return;
             }
 
@@ -1654,8 +1718,8 @@
                     `"${row.nama_barang.replace(/"/g, '""')}"`,
                     row.qty,
                     `"${row.satuan}"`,
-                    row.harga,
-                    row.subtotal,
+                    row.harga.toFixed(2),
+                    row.subtotal.toFixed(2),
                     `"${(row.catatan || '').replace(/"/g, '""')}"`
                 ];
                 csvRows.push(values.join(','));
